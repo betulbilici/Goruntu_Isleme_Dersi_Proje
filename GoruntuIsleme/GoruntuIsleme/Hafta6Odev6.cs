@@ -62,7 +62,7 @@ namespace GoruntuIsleme
             FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 270,
+                Width = 395,
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
                 BackColor = Color.Transparent,
@@ -70,14 +70,17 @@ namespace GoruntuIsleme
             };
             pnlUst.Controls.Add(pnlNavButonlar);
 
-            Button btnAnaMenu = StilButon("Ana Menü", RenkMavi, Color.White, 125, 36);
+            Button btnHafta7 = StilButon("Hafta 7 →", RenkMavi, Color.White, 120, 36);
+            btnHafta7.Margin = new Padding(8, 0, 0, 0);
+            btnHafta7.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev1());
+            pnlNavButonlar.Controls.Add(btnHafta7);
+
+            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
             btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
             btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Form1());
             pnlNavButonlar.Controls.Add(btnAnaMenu);
 
             Button btnOnceki = StilButon("← Ödev 5", Color.White, RenkMavi, 115, 36);
-            btnOnceki.FlatAppearance.BorderSize = 1;
-            btnOnceki.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
             btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev5());
             pnlNavButonlar.Controls.Add(btnOnceki);
 
@@ -280,6 +283,12 @@ namespace GoruntuIsleme
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
+            bool doluMavi = (arkaPlan == RenkMavi);
+            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
+            {
+                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
+            }
+
             Button btn = new Button
             {
                 Text = metin,

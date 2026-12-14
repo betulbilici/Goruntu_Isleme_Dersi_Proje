@@ -285,6 +285,12 @@ namespace GoruntuIsleme
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
+            bool doluMavi = (arkaPlan == RenkMavi);
+            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
+            {
+                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
+            }
+
             Button btn = new Button
             {
                 Text = metin,
@@ -292,7 +298,7 @@ namespace GoruntuIsleme
                 BackColor = arkaPlan,
                 ForeColor = yaziRengi,
                 FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 Cursor = Cursors.Hand
             };
             btn.FlatAppearance.BorderSize = 0;
