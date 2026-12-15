@@ -6,10 +6,22 @@ namespace GoruntuIsleme
 {
     public partial class Form1 : Form
     {
+        private readonly LinkLabel[] _haftaLinkleri;
+
         public Form1()
         {
             InitializeComponent();
+
+            _haftaLinkleri = new LinkLabel[]
+            {
+                linkLabel1, linkLabel2, linkLabel3, linkLabel4, linkLabel5,
+                linkLabel6, linkLabel7, linkLabel8, linkLabel9, linkLabel10
+            };
+
             this.AutoScaleMode = AutoScaleMode.None;
+            this.DoubleBuffered = true;
+            this.BackColor = Color.FromArgb(4, 12, 24);
+            this.BackgroundImageLayout = ImageLayout.Zoom;
             this.ClientSize = new Size(1250, 750);
             this.MinimumSize = new Size(1050, 680);
             this.FormBorderStyle = FormBorderStyle.Sizable;
@@ -27,30 +39,24 @@ namespace GoruntuIsleme
 
         private void ModernLinkLabelMenusuAyarla()
         {
-            LinkLabel[] linkler = new LinkLabel[]
-            {
-                linkLabel1, linkLabel2, linkLabel3, linkLabel4, linkLabel5,
-                linkLabel6, linkLabel7, linkLabel8, linkLabel9, linkLabel10
-            };
-
-            Color normalZemin = Color.FromArgb(210, 18, 32, 54);   // Belirgin koyu lacivert kart
-            Color normalYazi = Color.FromArgb(230, 245, 255);     // Net beyaz / buz mavisi
-            Color hoverZemin = Color.FromArgb(240, 14, 165, 233); // Tema ile uyumlu canlı gökyüzü mavisi
+            Color normalZemin = Color.FromArgb(220, 12, 24, 44);
+            Color normalYazi = Color.FromArgb(236, 248, 255);
+            Color hoverZemin = Color.FromArgb(245, 14, 165, 233);
             Color hoverYazi = Color.White;
 
-            for (int i = 0; i < linkler.Length; i++)
+            for (int i = 0; i < _haftaLinkleri.Length; i++)
             {
-                LinkLabel lnk = linkler[i];
+                LinkLabel lnk = _haftaLinkleri[i];
                 if (lnk == null) continue;
 
                 lnk.Text = $"  ▶  Hafta {i + 1}";
                 lnk.Tag = i + 1;
 
                 lnk.AutoSize = false;
-                lnk.Size = new Size(165, 34);
+                lnk.Size = new Size(168, 34);
                 lnk.TextAlign = ContentAlignment.MiddleLeft;
 
-                lnk.Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold);
+                lnk.Font = new Font("Segoe UI Semibold", 10.2f, FontStyle.Bold);
                 lnk.BackColor = normalZemin;
                 lnk.LinkColor = normalYazi;
                 lnk.ActiveLinkColor = Color.FromArgb(0, 255, 200);
@@ -87,21 +93,34 @@ namespace GoruntuIsleme
 
         private void MenuyuHizala()
         {
-            LinkLabel[] linkler = new LinkLabel[]
-            {
-                linkLabel1, linkLabel2, linkLabel3, linkLabel4, linkLabel5,
-                linkLabel6, linkLabel7, linkLabel8, linkLabel9, linkLabel10
-            };
+            int aktifAdet = 0;
+            int linkYukseklik = 34;
 
-            int baslangicX = this.ClientSize.Width - 190;
-            int baslangicY = 140;
-            int aralikY = 40;
-
-            for (int i = 0; i < linkler.Length; i++)
+            for (int i = 0; i < _haftaLinkleri.Length; i++)
             {
-                if (linkler[i] != null)
+                if (_haftaLinkleri[i] != null)
                 {
-                    linkler[i].Location = new Point(baslangicX, baslangicY + (i * aralikY));
+                    aktifAdet++;
+                    linkYukseklik = _haftaLinkleri[i].Height;
+                }
+            }
+
+            if (aktifAdet == 0) return;
+
+            int sagKenarPayi = Math.Max(28, (int)(this.ClientSize.Width * 0.025));
+            int genislik = _haftaLinkleri[0]?.Width ?? 168;
+            int baslangicX = Math.Max(16, this.ClientSize.Width - genislik - sagKenarPayi);
+
+            int uygunDikeyAlan = Math.Max(360, this.ClientSize.Height - 160);
+            int aralikY = Math.Max(linkYukseklik + 4, Math.Min(48, uygunDikeyAlan / aktifAdet));
+            int toplamYukseklik = ((aktifAdet - 1) * aralikY) + linkYukseklik;
+            int baslangicY = Math.Max(70, (this.ClientSize.Height - toplamYukseklik) / 2);
+
+            for (int i = 0; i < _haftaLinkleri.Length; i++)
+            {
+                if (_haftaLinkleri[i] != null)
+                {
+                    _haftaLinkleri[i].Location = new Point(baslangicX, baslangicY + (i * aralikY));
                 }
             }
         }
@@ -129,6 +148,12 @@ namespace GoruntuIsleme
                     break;
 
 
+                case 6:
+                    FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev3());
+                    break;
+                case 7:
+                    FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev1());
+                    break;
                 case 8:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta8Odev1());
                     break;

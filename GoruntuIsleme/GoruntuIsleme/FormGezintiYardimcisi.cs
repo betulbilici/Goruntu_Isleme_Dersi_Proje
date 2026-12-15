@@ -716,6 +716,57 @@ namespace GoruntuIsleme
             hedefForm.Show();
             mevcutForm.Hide();
         }
+        public static Button OvalNavButonOlustur(string metin, bool doluMavi, int genislik = 115, int yukseklik = 36)
+        {
+            Color arkaPlan = doluMavi ? Color.FromArgb(2, 132, 199) : Color.FromArgb(240, 249, 255);
+            Color yaziRengi = doluMavi ? Color.White : Color.FromArgb(3, 105, 161);
+            Color cerceveRengi = doluMavi ? Color.FromArgb(2, 132, 199) : Color.FromArgb(186, 230, 253);
+
+            Button btn = new Button
+            {
+                Text = metin,
+                Size = new Size(genislik, yukseklik),
+                BackColor = arkaPlan,
+                ForeColor = yaziRengi,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+
+            btn.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                Rectangle rect = new Rectangle(1, 1, btn.Width - 3, btn.Height - 3);
+                int r = rect.Height;
+
+                using (GraphicsPath path = new GraphicsPath())
+                {
+                    path.AddArc(rect.X, rect.Y, r, r, 90, 180);
+                    path.AddArc(rect.Right - r, rect.Y, r, r, 270, 180);
+                    path.CloseFigure();
+
+                    btn.Region = new Region(path);
+
+                    using (SolidBrush firca = new SolidBrush(btn.BackColor))
+                        e.Graphics.FillPath(firca, path);
+
+                    using (Pen kalem = new Pen(cerceveRengi, 1.4f))
+                        e.Graphics.DrawPath(kalem, path);
+                }
+
+                TextRenderer.DrawText(
+                    e.Graphics,
+                    btn.Text,
+                    btn.Font,
+                    new Rectangle(0, 0, btn.Width, btn.Height),
+                    btn.ForeColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
+                );
+            };
+
+            return btn;
+        }
 
         public static void AnaFormaDon(Form mevcutForm)
         {
