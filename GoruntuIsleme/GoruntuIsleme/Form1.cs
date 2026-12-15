@@ -143,6 +143,11 @@ namespace GoruntuIsleme
                 case 3:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta3Odev1());
                     break;
+                case 4:
+                    FormGezintiYardimcisi.FormGecisYap(this, new Hafta4Odev1());
+                    break;
+
+
                 case 6:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev3());
                     break;
