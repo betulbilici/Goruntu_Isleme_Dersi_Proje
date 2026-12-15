@@ -137,25 +137,29 @@ namespace GoruntuIsleme
                 Text = "Seçilen Piksel Bilgisi (Sağ Üst Resim):",
                 Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new Point(18, 286),
+                Location = new Point(18, 284),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblPikselBaslik);
 
             txtPikselBilgi.Parent?.Controls.Remove(txtPikselBilgi);
             txtPikselBilgi.Visible = true;
-            txtPikselBilgi.Location = new Point(18, 308);
-            txtPikselBilgi.Size = new Size(252, 28);
+            txtPikselBilgi.Location = new Point(18, 305);
+            txtPikselBilgi.Size = new Size(252, 44);
+            txtPikselBilgi.Multiline = true;
+            txtPikselBilgi.WordWrap = true;
+            txtPikselBilgi.TextAlign = HorizontalAlignment.Left;
             txtPikselBilgi.Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold);
             txtPikselBilgi.ReadOnly = true;
-            txtPikselBilgi.BackColor = FormGezintiYardimcisi.TemaZemin;
+            txtPikselBilgi.BackColor = Color.White;
+            txtPikselBilgi.ForeColor = FormGezintiYardimcisi.KoyuYazi;
             txtPikselBilgi.Text = "Fareyi sıkıştırılmış resim üzerinde gezdirin";
             pnlSag.Controls.Add(txtPikselBilgi);
 
             // Açık Mavi Formül ve Açıklama Kartı
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new Point(18, 350),
-                boyut: new Size(252, 220),
+                konum: new Point(18, 360),
+                boyut: new Size(252, 215),
                 icerikEtiketi: out Label lblBilgi
             );
             lblBilgi.Text =
@@ -455,7 +459,7 @@ namespace GoruntuIsleme
             if (pikselX >= 0 && pikselX < islenmisGri.Width && pikselY >= 0 && pikselY < islenmisGri.Height)
             {
                 byte gri = islenmisGri.At<byte>(pikselY, pikselX);
-                txtPikselBilgi.Text = $"X:{pikselX}, Y:{pikselY} | R:{gri} G:{gri} B:{gri} | Gri:{gri}";
+                txtPikselBilgi.Text = $"X:{pikselX}, Y:{pikselY} | Gri: {gri}\r\nR:{gri}  G:{gri}  B:{gri}";
                 lblAnaliz.Text = $"Seçilen Piksel: (X={pikselX}, Y={pikselY}) • Yoğunluk: {gri} (R={gri}, G={gri}, B={gri}) • Aralık: [{surguAlt.Value} - {surguUst.Value}]";
             }
         }

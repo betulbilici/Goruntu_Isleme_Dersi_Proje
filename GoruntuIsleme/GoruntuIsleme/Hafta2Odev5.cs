@@ -27,6 +27,11 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            this.Shown += (s, e) =>
+            {
+                if (orijinalMat != null)
+                    HistogramlariHesaplaVeCiz();
+            };
         }
 
         private void ModernArayuzuUygula()
@@ -186,14 +191,18 @@ namespace GoruntuIsleme
             {
                 int kanalIdx = i;
                 histKutulari[i].Cursor = Cursors.Hand;
-                histKutulari[i].SizeMode = PictureBoxSizeMode.Normal;
+                histKutulari[i].SizeMode = PictureBoxSizeMode.StretchImage;
                 histKutulari[i].MouseDown += (s, e) =>
                 {
                     TextBox tMin = kanalIdx == 0 ? txtRMin : (kanalIdx == 1 ? txtGMin : txtBMin);
                     TextBox tMax = kanalIdx == 0 ? txtRMax : (kanalIdx == 1 ? txtGMax : txtBMax);
                     HistMouseDown(e, tMin, tMax, kanalIdx);
                 };
-                histKutulari[i].Resize += (s, e) => KanalHistograminiYenile(kanalIdx);
+                histKutulari[i].Resize += (s, e) =>
+                {
+                    if (orijinalMat != null)
+                        KanalHistograminiYenile(kanalIdx);
+                };
             }
 
             // Satır 2: Akademik Yorum Kartı
@@ -263,7 +272,10 @@ namespace GoruntuIsleme
             tMin.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
             tMin.TextAlign = HorizontalAlignment.Center;
             tMin.Text = "0";
-            tMin.TextChanged += (s, e) => KanalHistograminiYenile(kanalIdx);
+            tMin.TextChanged += (s, e) =>
+            {
+                if (orijinalMat != null) KanalHistograminiYenile(kanalIdx);
+            };
             pnl.Controls.Add(tMin);
 
             tMax.Parent?.Controls.Remove(tMax);
@@ -273,7 +285,10 @@ namespace GoruntuIsleme
             tMax.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
             tMax.TextAlign = HorizontalAlignment.Center;
             tMax.Text = "255";
-            tMax.TextChanged += (s, e) => KanalHistograminiYenile(kanalIdx);
+            tMax.TextChanged += (s, e) =>
+            {
+                if (orijinalMat != null) KanalHistograminiYenile(kanalIdx);
+            };
             pnl.Controls.Add(tMax);
         }
 
@@ -354,6 +369,7 @@ namespace GoruntuIsleme
             picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
             rozetOrijinal.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
 
+            this.PerformLayout();
             HistogramlariHesaplaVeCiz();
             lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Histogramlar üzerinden Sol/Sağ tıkla sınırları belirleyin.";
         }
@@ -394,7 +410,8 @@ namespace GoruntuIsleme
 
         private void HistogramlariHesaplaVeCiz()
         {
-            if (orijinalMat == null) return;
+            if (orijinalMat == null || orijinalMat.Empty()) return;
+
             Array.Clear(histR, 0, 256);
             Array.Clear(histG, 0, 256);
             Array.Clear(histB, 0, 256);
@@ -417,10 +434,10 @@ namespace GoruntuIsleme
 
         private void TekHistogramCiz(PictureBox pb, int[] hist, Color renk, TextBox tMin, TextBox tMax)
         {
-            if (pb == null || pb.ClientSize.Width <= 5 || pb.ClientSize.Height <= 5) return;
+            if (pb == null) return;
 
-            int w = pb.ClientSize.Width;
-            int h = pb.ClientSize.Height;
+            int w = pb.ClientSize.Width > 10 ? pb.ClientSize.Width : 340;
+            int h = pb.ClientSize.Height > 10 ? pb.ClientSize.Height : 130;
             Bitmap bmp = new Bitmap(w, h);
 
             int max = 1;
@@ -444,7 +461,7 @@ namespace GoruntuIsleme
 
                 if (orijinalMat != null)
                 {
-                    using (Pen p = new Pen(renk, 1.3f))
+                    using (Pen p = new Pen(renk, 1.5f))
                     {
                         for (int i = 0; i < 256; i++)
                         {
@@ -457,7 +474,7 @@ namespace GoruntuIsleme
 
                 int.TryParse(tMin?.Text, out int minVal);
                 int.TryParse(tMax?.Text, out int maxVal);
-                using (Pen pLimit = new Pen(Color.White, 1.5f))
+                using (Pen pLimit = new Pen(Color.White, 1.6f))
                 {
                     float xMin = (float)Math.Clamp(minVal, 0, 255) / 255f * (w - 1);
                     float xMax = (float)Math.Clamp(maxVal, 0, 255) / 255f * (w - 1);
@@ -468,6 +485,7 @@ namespace GoruntuIsleme
 
             pb.Image?.Dispose();
             pb.Image = bmp;
+            pb.Refresh();
         }
 
         private void btnKontrastUygula_Click(object sender, EventArgs e)
@@ -541,7 +559,7 @@ namespace GoruntuIsleme
 
             if (txtYorum != null)
             {
-                txtYorum.Text = "HOCANIN DERS NOTLARINA GÖRE KARŞILAŞTIRMA VE YORUM:\r\n\r\n" +
+                txtYorum.Text = "KARŞILAŞTIRMA VE YORUM:\r\n\r\n" +
                     "1. Histogram Sınırları ile Ayrı Kanal Germe (a Şıkkı):\r\n" +
                     "Histogram üzerinden R, G ve B renklerinin yığıldığı gerçek sınırlar seçilerek uygulandığında resim detayları daha iyi korunur. Fakat üç kanal birbirinden bağımsız oranlarda gerdirildiğinde pikseller arasındaki orijinal renk dengesi bozulabilir ve hafif renk sapmaları (renk tonu kayması) gözlemlenebilir.\r\n\r\n" +
                     "2. Hazır Formül Kullanımı (b Şıkkı - Slayt Formülü):\r\n" +
