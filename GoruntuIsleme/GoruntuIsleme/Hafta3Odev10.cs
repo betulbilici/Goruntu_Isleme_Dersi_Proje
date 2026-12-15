@@ -203,12 +203,17 @@ namespace GoruntuIsleme
         {
             if (orijinalBmp == null || picCanvas.ClientSize.Width <= 0 || picCanvas.ClientSize.Height <= 0) return;
 
-            float w = Math.Min(orijinalBmp.Width, picCanvas.ClientSize.Width * 0.55f);
-            float h = w * ((float)orijinalBmp.Height / orijinalBmp.Width);
-            if (h > picCanvas.ClientSize.Height * 0.65f)
+            float oran = (float)orijinalBmp.Height / orijinalBmp.Width;
+            float maxAlanW = picCanvas.ClientSize.Width * 0.52f;
+            float maxAlanH = picCanvas.ClientSize.Height * 0.58f;
+
+            float w = maxAlanW;
+            float h = w * oran;
+
+            if (h > maxAlanH)
             {
-                h = picCanvas.ClientSize.Height * 0.65f;
-                w = h * ((float)orijinalBmp.Width / orijinalBmp.Height);
+                h = maxAlanH;
+                w = h / oran;
             }
 
             float x = (picCanvas.ClientSize.Width - w) / 2f;
