@@ -167,7 +167,7 @@ namespace GoruntuIsleme
                 this,
                 "Hafta 9 - Ödev 6 | Sallanan Ağaç & Yürüyen İnsan Ayrımı ile Artikel (+) Takibi",
                 "< Ödev 5", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev5()); },
-                "Ana Menü >", () => { AkisiDurdur(); FormGezintiYardimcisi.AnaFormaDon(this); },
+               "Ödev 7 >", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev7()); },
                 sonrakiYesil: false,
                 haftaRozetMetni: "HAFTA 9 • ÖDEV 6");
 

@@ -164,6 +164,9 @@ namespace GoruntuIsleme
                 case 9:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev1());
                     break;
+                case 10:
+                    FormGezintiYardimcisi.FormGecisYap(this, new Hafta10Odev1());
+                    break;
                 default:
                     MessageBox.Show($"Hafta {haftaNo} ödevi henüz eklenmedi.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     break;
