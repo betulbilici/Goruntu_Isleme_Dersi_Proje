@@ -2,6 +2,8 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -31,6 +33,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -105,7 +108,7 @@ namespace GoruntuIsleme
                 "Çalışma Mantığı:\n\n" +
                 "1. 'Resim Seç' ile görüntüyü tuval merkezine yerleştirin.\n\n" +
                 "2. Tuval üzerinde sol tuşa basılı tutup fareyi merkez etrafında çevirin: 4 kenarlı tel çerçeve ve açı kolu fareyi takip eder.\n\n" +
-                "3. Fare tuşunu bıraktığınız anda görüntü, son dikdörtgen sınırları içinde ters dönüşüm (Inverse Mapping) ile yeniden hesaplanır.";
+                "3. Fare tuşunu bıraktığınız anda sınırlayıcı kutu hesaplanır ve ters dönüşüm (Inverse Mapping) ile köşeler kesilmeden döndürülür.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: İnteraktif Tuval Kartı | Alt: Analiz Şeridi)
@@ -199,13 +202,56 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta3-10.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+            dondurulmusBmp?.Dispose();
+
+            orijinalBmp = new Bitmap(kaynak);
+            ResimKonumunuOrtala();
+
+            anlikAci = 0f;
+            sonSabitAci = 0f;
+            dondurulmusBmp = new Bitmap(orijinalBmp);
+
+            GuncelleBilgi();
+            picCanvas.Invalidate();
+        }
+
         private void ResimKonumunuOrtala()
         {
             if (orijinalBmp == null || picCanvas.ClientSize.Width <= 0 || picCanvas.ClientSize.Height <= 0) return;
 
-            float oran = (float)orijinalBmp.Height / orijinalBmp.Width;
-            float maxAlanW = picCanvas.ClientSize.Width * 0.52f;
-            float maxAlanH = picCanvas.ClientSize.Height * 0.58f;
+            float oran = (float)orijinalBmp.Height / Math.Max(1, orijinalBmp.Width);
+            float maxAlanW = picCanvas.ClientSize.Width * 0.48f;
+            float maxAlanH = picCanvas.ClientSize.Height * 0.54f;
 
             float w = maxAlanW;
             float h = w * oran;
@@ -213,7 +259,7 @@ namespace GoruntuIsleme
             if (h > maxAlanH)
             {
                 h = maxAlanH;
-                w = h / oran;
+                w = h / Math.Max(0.01f, oran);
             }
 
             float x = (picCanvas.ClientSize.Width - w) / 2f;
@@ -228,22 +274,10 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("İnteraktif Döndürme İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalBmp?.Dispose();
-            dondurulmusBmp?.Dispose();
-
             using (Bitmap temp = new Bitmap(dosyaYolu))
             {
-                orijinalBmp = new Bitmap(temp);
+                GoruntuyuHazirla(temp);
             }
-
-            ResimKonumunuOrtala();
-
-            anlikAci = 0f;
-            sonSabitAci = 0f;
-            dondurulmusBmp = new Bitmap(orijinalBmp);
-
-            GuncelleBilgi();
-            picCanvas.Invalidate();
         }
 
         private void btnSifirla_Click(object sender, EventArgs e)
@@ -282,7 +316,6 @@ namespace GoruntuIsleme
         {
             if (!fareBasildi || orijinalBmp == null) return;
 
-            // Fare basılıyken 4 kenar çizgisi fareyi takip edecek şekilde döner
             anlikAci = FareninMerkezeAcisi(e.Location) - baslangicAci;
             GuncelleBilgi();
             picCanvas.Invalidate();
@@ -296,64 +329,73 @@ namespace GoruntuIsleme
             sonSabitAci = anlikAci;
             picCanvas.Cursor = Cursors.Default;
 
-            // Mouse bırakıldığı anda resim en son dikdörtgenin içinde dönmüş olarak hesaplanır
             ResmiDondurVeUygula(sonSabitAci);
             GuncelleBilgi();
             picCanvas.Invalidate();
         }
 
-        // Resmi merkez etrafında verilen açıyla döndürür (Ters dönüşüm + LockBits + Parallel)
+        // Döndürülmüş sınırlayıcı kutu boyutunda ters dönüşüm (Inverse Mapping + LockBits + Parallel)
         private void ResmiDondurVeUygula(float aciDerece)
         {
             if (orijinalBmp == null) return;
 
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+
+            double radyan = aciDerece * Math.PI / 180.0;
+            double cosT = Math.Cos(radyan);
+            double sinT = Math.Sin(radyan);
+
+            int wYeni = Math.Max(1, (int)Math.Ceiling(w * Math.Abs(cosT) + h * Math.Abs(sinT)));
+            int hYeni = Math.Max(1, (int)Math.Ceiling(w * Math.Abs(sinT) + h * Math.Abs(cosT)));
+
             dondurulmusBmp?.Dispose();
-            dondurulmusBmp = new Bitmap(orijinalBmp.Width, orijinalBmp.Height, PixelFormat.Format24bppRgb);
+            dondurulmusBmp = new Bitmap(wYeni, hYeni, PixelFormat.Format24bppRgb);
 
-            float aciRadyan = aciDerece * ((float)Math.PI / 180f);
-            float cosA = (float)Math.Cos(-aciRadyan);
-            float sinA = (float)Math.Sin(-aciRadyan);
-
-            float cx = orijinalBmp.Width / 2f;
-            float cy = orijinalBmp.Height / 2f;
-
-            Bitmap kaynak24 = new Bitmap(orijinalBmp.Width, orijinalBmp.Height, PixelFormat.Format24bppRgb);
+            Bitmap kaynak24 = new Bitmap(w, h, PixelFormat.Format24bppRgb);
             using (Graphics g = Graphics.FromImage(kaynak24))
             {
-                g.DrawImage(orijinalBmp, 0, 0, orijinalBmp.Width, orijinalBmp.Height);
+                g.DrawImage(orijinalBmp, 0, 0, w, h);
             }
 
             BitmapData srcData = kaynak24.LockBits(
-                new Rectangle(0, 0, kaynak24.Width, kaynak24.Height),
+                new Rectangle(0, 0, w, h),
                 ImageLockMode.ReadOnly,
                 PixelFormat.Format24bppRgb);
 
-            int srcStride = srcData.Stride;
-            byte[] srcBuffer = new byte[Math.Abs(srcStride) * kaynak24.Height];
+            int srcStride = Math.Abs(srcData.Stride);
+            byte[] srcBuffer = new byte[srcStride * h];
             Marshal.Copy(srcData.Scan0, srcBuffer, 0, srcBuffer.Length);
             kaynak24.UnlockBits(srcData);
 
             BitmapData dstData = dondurulmusBmp.LockBits(
-                new Rectangle(0, 0, dondurulmusBmp.Width, dondurulmusBmp.Height),
+                new Rectangle(0, 0, wYeni, hYeni),
                 ImageLockMode.WriteOnly,
                 PixelFormat.Format24bppRgb);
 
-            int dstStride = dstData.Stride;
-            byte[] dstBuffer = new byte[Math.Abs(dstStride) * dondurulmusBmp.Height];
+            int dstStride = Math.Abs(dstData.Stride);
+            byte[] dstBuffer = new byte[dstStride * hYeni];
 
-            int w = dondurulmusBmp.Width;
-            int h = dondurulmusBmp.Height;
+            double cxSrc = w / 2.0;
+            double cySrc = h / 2.0;
+            double cxDst = wYeni / 2.0;
+            double cyDst = hYeni / 2.0;
 
-            Parallel.For(0, h, y =>
+            // Ters dönüşüm: Hedef (x, y) -> Kaynak (srcX, srcY)
+            double cosInv = Math.Cos(-radyan);
+            double sinInv = Math.Sin(-radyan);
+
+            Parallel.For(0, hYeni, y =>
             {
+                double dy = y - cyDst;
                 int rowIdx = y * dstStride;
-                for (int x = 0; x < w; x++)
-                {
-                    float dx = x - cx;
-                    float dy = y - cy;
 
-                    int srcX = (int)Math.Round(cx + (dx * cosA - dy * sinA));
-                    int srcY = (int)Math.Round(cy + (dx * sinA + dy * cosA));
+                for (int x = 0; x < wYeni; x++)
+                {
+                    double dx = x - cxDst;
+
+                    int srcX = (int)Math.Round(cxSrc + (dx * cosInv - dy * sinInv));
+                    int srcY = (int)Math.Round(cySrc + (dx * sinInv + dy * cosInv));
 
                     int dIdx = rowIdx + (x * 3);
 
@@ -366,9 +408,9 @@ namespace GoruntuIsleme
                     }
                     else
                     {
-                        dstBuffer[dIdx] = 255;
-                        dstBuffer[dIdx + 1] = 255;
-                        dstBuffer[dIdx + 2] = 255;
+                        dstBuffer[dIdx] = 241;
+                        dstBuffer[dIdx + 1] = 245;
+                        dstBuffer[dIdx + 2] = 249;
                     }
                 }
             });
@@ -396,13 +438,25 @@ namespace GoruntuIsleme
 
             if (orijinalBmp == null) return;
 
-            // 1. Resmi Çizme
+            // 1. Döndürülmüş resmi picCanvas sınırları içinde orantılı çizme
             if (dondurulmusBmp != null)
             {
-                g.DrawImage(dondurulmusBmp, resimRect);
+                float pad = 16f;
+                float maxW = Math.Max(40f, picCanvas.ClientSize.Width - pad * 2f);
+                float maxH = Math.Max(40f, picCanvas.ClientSize.Height - pad * 2f);
+
+                float olcek = Math.Min(maxW / dondurulmusBmp.Width, maxH / dondurulmusBmp.Height);
+                float drawW = dondurulmusBmp.Width * olcek;
+                float drawH = dondurulmusBmp.Height * olcek;
+                float drawX = (picCanvas.ClientSize.Width - drawW) / 2f;
+                float drawY = (picCanvas.ClientSize.Height - drawH) / 2f;
+
+                RectangleF cizimRect = new RectangleF(drawX, drawY, drawW, drawH);
+                g.DrawImage(dondurulmusBmp, cizimRect);
+
                 using (Pen pSabitSinir = new Pen(Color.FromArgb(148, 163, 184), 1.2f))
                 {
-                    g.DrawRectangle(pSabitSinir, resimRect.X, resimRect.Y, resimRect.Width, resimRect.Height);
+                    g.DrawRectangle(pSabitSinir, cizimRect.X, cizimRect.Y, cizimRect.Width, cizimRect.Height);
                 }
             }
 
@@ -450,19 +504,24 @@ namespace GoruntuIsleme
             float modAci = (gosterilenAci % 360f + 360f) % 360f;
             string durumMetni = fareBasildi
                 ? "Döndürülüyor (Tel çerçeve fareyi takip ediyor)"
-                : "Sabitlendi (Resim son açıya göre hesaplandı)";
+                : "Sabitlendi (Sınırlayıcı kutu içinde hesaplandı)";
+
+            string ciktiBoyut = dondurulmusBmp != null
+                ? $"{dondurulmusBmp.Width} × {dondurulmusBmp.Height} px"
+                : $"{orijinalBmp.Width} × {orijinalBmp.Height} px";
 
             rozetTuval.MetinGuncelle($"Açı: {modAci:F1}°");
 
             lblDurumKart.Text =
                 "Canlı Döndürme Durumu:\n\n" +
-                $"• Resim Boyutu: {orijinalBmp.Width} × {orijinalBmp.Height} px\n" +
+                $"• Orijinal Boyut: {orijinalBmp.Width} × {orijinalBmp.Height} px\n" +
+                $"• Yeni Tuval: {ciktiBoyut}\n" +
                 $"• Merkez Noktası: ({Math.Round(merkezNokta.X)}, {Math.Round(merkezNokta.Y)})\n" +
                 $"• Dönme Açısı: {modAci:F1}°\n" +
                 $"• Durum: {durumMetni}\n\n" +
-                "Fareyi basılı tutup çevirirken önizleme çerçevesi görünür; bıraktığınızda piksel matrisi güncellenir.";
+                "Fareyi basılı tutup çevirirken önizleme çerçevesi görünür; bıraktığınızda köşeler kesilmeden hesaplanır.";
 
-            lblAnaliz.Text = $"Merkez: ({Math.Round(merkezNokta.X)}, {Math.Round(merkezNokta.Y)}) • Dönme Açısı: {modAci:F1}° • {durumMetni}";
+            lblAnaliz.Text = $"Merkez: ({Math.Round(merkezNokta.X)}, {Math.Round(merkezNokta.Y)}) • Dönme Açısı: {modAci:F1}° • Çıktı: {ciktiBoyut}";
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

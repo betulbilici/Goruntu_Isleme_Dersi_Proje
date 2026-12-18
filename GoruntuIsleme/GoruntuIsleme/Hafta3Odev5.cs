@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -12,10 +14,9 @@ namespace GoruntuIsleme
         private Bitmap orijinalBmp = null;
         private Bitmap kirpilanBmp = null;
 
-        // Ekran koordinatlarında seçim noktaları
+        // Ekran koordinatlarında seçim noktaları (1. tık: nokta1, 2. tık: nokta2, 3. tık: yeni seçim)
         private Point? nokta1 = null;
         private Point? nokta2 = null;
-        private bool fareSurukleniyor = false;
 
         // Kaynak resmin PictureBox içindeki orantılı çizim dikdörtgeni
         private Rectangle cizimAlani = Rectangle.Empty;
@@ -29,6 +30,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -108,7 +110,7 @@ namespace GoruntuIsleme
             lblSecimKart.Text =
                 "Kırpma Adımları:\n\n" +
                 "1. 'Resim Seç' ile görüntüyü yükleyin.\n" +
-                "2. Sol kaynak görüntü üzerinde farenin sol tuşuna basılı tutup sürükleyerek bir dikdörtgen alan belirleyin.\n" +
+                "2. Sol kaynak görüntü üzerinde 1. noktaya, sonra 2. noktaya tıklayarak dikdörtgen alan belirleyin (3. tıklama yeni seçim başlatır).\n" +
                 "3. 'Seçilen Alanı Kırp' butonuna basarak seçili bölgenin piksellerini yeni matrise aktarın.\n\n" +
                 "Seçim Bilgisi:\n• Henüz alan seçilmedi.";
             pnlSag.Controls.Add(bilgiKarti);
@@ -144,18 +146,14 @@ namespace GoruntuIsleme
             rozetKaynak = new ModernHapRozet(); rozetKaynak.MetinGuncelle("Kaynak");
             rozetKirpilan = new ModernHapRozet(); rozetKirpilan.MetinGuncelle("Bekleniyor");
 
-            MevcutPictureBoxKartaTasi(goruntuIzgara, 0, 0, "Kaynak Görüntü (Sürükleyerek Alan Seçin)", picKaynak, FormGezintiYardimcisi.TemaZemin, rozetKaynak);
+            MevcutPictureBoxKartaTasi(goruntuIzgara, 0, 0, "Kaynak Görüntü (2 Nokta Seçin)", picKaynak, FormGezintiYardimcisi.TemaZemin, rozetKaynak);
             MevcutPictureBoxKartaTasi(goruntuIzgara, 1, 0, "Kırpılmış Görüntü (Crop Çıktısı)", picKirpilan, FormGezintiYardimcisi.TemaZemin, rozetKirpilan);
 
             picKaynak.Cursor = Cursors.Cross;
             picKaynak.MouseDown -= PicKaynak_MouseDown;
-            picKaynak.MouseMove -= PicKaynak_MouseMove;
-            picKaynak.MouseUp -= PicKaynak_MouseUp;
             picKaynak.Paint -= PicKaynak_Paint;
 
             picKaynak.MouseDown += PicKaynak_MouseDown;
-            picKaynak.MouseMove += PicKaynak_MouseMove;
-            picKaynak.MouseUp += PicKaynak_MouseUp;
             picKaynak.Paint += PicKaynak_Paint;
             picKaynak.Resize += (s, e) => picKaynak.Invalidate();
 
@@ -163,7 +161,7 @@ namespace GoruntuIsleme
 
             // Alt Analiz Şeridi
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
-                "Bir resim seçin ve sol görüntü üzerinde farenin sol tuşuyla sürükleyerek kırpılacak dikdörtgen bölgeyi belirleyin.",
+                "Bir resim seçin ve sol görüntü üzerinde 2 noktaya tıklayarak kırpılacak dikdörtgen bölgeyi belirleyin.",
                 out lblAnaliz,
                 "ROI Kırpma"
             );
@@ -234,21 +232,42 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kırpma (Crop) İşlemi İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta3-5.jpg";
 
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
             orijinalBmp?.Dispose();
             kirpilanBmp?.Dispose();
             kirpilanBmp = null;
             nokta1 = null;
             nokta2 = null;
 
-            using (Bitmap temp = new Bitmap(dosyaYolu))
-            {
-                orijinalBmp = new Bitmap(temp);
-            }
+            orijinalBmp = new Bitmap(kaynak);
 
             if (picKirpilan != null)
             {
@@ -258,8 +277,19 @@ namespace GoruntuIsleme
 
             rozetKaynak.MetinGuncelle($"{orijinalBmp.Width}×{orijinalBmp.Height}");
             rozetKirpilan.MetinGuncelle("Bekleniyor");
-            lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Sol tuşla sürükleyerek kırpma alanını seçiniz.";
+            lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • 1. noktaya tıklayınız.";
             picKaynak.Invalidate();
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kırpma (Crop) İşlemi İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         private void btnSifirla_Click(object sender, EventArgs e)
@@ -279,10 +309,10 @@ namespace GoruntuIsleme
             lblSecimKart.Text =
                 "Kırpma Adımları:\n\n" +
                 "1. 'Resim Seç' ile görüntüyü yükleyin.\n" +
-                "2. Sol kaynak görüntü üzerinde farenin sol tuşuna basılı tutup sürükleyerek bir dikdörtgen alan belirleyin.\n" +
+                "2. Sol kaynak görüntü üzerinde 1. noktaya, sonra 2. noktaya tıklayarak dikdörtgen alan belirleyin (3. tıklama yeni seçim başlatır).\n" +
                 "3. 'Seçilen Alanı Kırp' butonuna basarak seçili bölgenin piksellerini yeni matrise aktarın.\n\n" +
                 "Seçim Bilgisi:\n• Seçim sıfırlandı.";
-            lblAnaliz.Text = "Seçim alanı sıfırlandı • Yeni bir dikdörtgen alan çizebilirsiniz.";
+            lblAnaliz.Text = "Seçim alanı sıfırlandı • Yeni bir seçim için 1. noktaya tıklayabilirsiniz.";
             picKaynak.Invalidate();
         }
 
@@ -319,45 +349,44 @@ namespace GoruntuIsleme
             cizimAlani = CizimAlaniniHesapla();
             if (!cizimAlani.Contains(e.Location)) return;
 
-            nokta1 = ResimSinirinaKirp(e.Location);
-            nokta2 = nokta1;
-            fareSurukleniyor = true;
+            Point tikNoktasi = ResimSinirinaKirp(e.Location);
 
-            picKaynak.Invalidate();
-        }
-
-        private void PicKaynak_MouseMove(object sender, MouseEventArgs e)
-        {
-            if (!fareSurukleniyor || nokta1 == null || orijinalBmp == null) return;
-
-            nokta2 = ResimSinirinaKirp(e.Location);
-            picKaynak.Invalidate();
-        }
-
-        private void PicKaynak_MouseUp(object sender, MouseEventArgs e)
-        {
-            if (!fareSurukleniyor || orijinalBmp == null) return;
-
-            fareSurukleniyor = false;
-            nokta2 = ResimSinirinaKirp(e.Location);
-
-            Rectangle gercekSecim = GercekResimSecimAlani();
-            if (gercekSecim.Width > 0 && gercekSecim.Height > 0)
+            // 1. tıklama veya 3. tıklama (yeni seçim başlat)
+            if (!nokta1.HasValue || (nokta1.HasValue && nokta2.HasValue))
             {
+                nokta1 = tikNoktasi;
+                nokta2 = null;
+
                 lblSecimKart.Text =
                     "Seçilen Bölge (ROI) Bilgileri:\n\n" +
-                    $"• Başlangıç (X, Y): ({gercekSecim.X}, {gercekSecim.Y})\n" +
-                    $"• Bitiş (X₂, Y₂): ({gercekSecim.Right}, {gercekSecim.Bottom})\n" +
-                    $"• Boyut: {gercekSecim.Width} × {gercekSecim.Height} px\n\n" +
-                    "Kırpmayı tamamlamak için 'Seçilen Alanı Kırp' butonuna tıklayınız.";
+                    $"• 1. Nokta: ({nokta1.Value.X}, {nokta1.Value.Y})\n" +
+                    "• 2. Nokta: Bekleniyor\n\n" +
+                    "Dikdörtgeni tamamlamak için 2. noktaya tıklayınız.";
+                lblAnaliz.Text = $"1. Nokta seçildi ({nokta1.Value.X}, {nokta1.Value.Y}) • 2. noktaya tıklayınız.";
+            }
+            // 2. tıklama: dikdörtgeni oluştur
+            else
+            {
+                nokta2 = tikNoktasi;
 
-                lblAnaliz.Text = $"Seçim Alanı: X={gercekSecim.X}, Y={gercekSecim.Y} • Genişlik={gercekSecim.Width} px, Yükseklik={gercekSecim.Height} px";
+                Rectangle gercekSecim = GercekResimSecimAlani();
+                if (gercekSecim.Width > 0 && gercekSecim.Height > 0)
+                {
+                    lblSecimKart.Text =
+                        "Seçilen Bölge (ROI) Bilgileri:\n\n" +
+                        $"• Başlangıç (X, Y): ({gercekSecim.X}, {gercekSecim.Y})\n" +
+                        $"• Bitiş (X₂, Y₂): ({gercekSecim.Right}, {gercekSecim.Bottom})\n" +
+                        $"• Boyut: {gercekSecim.Width} × {gercekSecim.Height} px\n\n" +
+                        "Kırpmak için 'Seçilen Alanı Kırp'a basın; yeni seçim için tekrar tıklayın.";
+
+                    lblAnaliz.Text = $"Seçim Alanı: X={gercekSecim.X}, Y={gercekSecim.Y} • {gercekSecim.Width}×{gercekSecim.Height} px";
+                }
             }
 
             picKaynak.Invalidate();
         }
 
-        // Ekrandaki kırmızı dikdörtgen seçim
+        // Ekrandaki kırmızı dikdörtgen seçim (Math.Min / Math.Max)
         private Rectangle EkranSecimDikdortgeniAl()
         {
             if (!nokta1.HasValue || !nokta2.HasValue) return Rectangle.Empty;
@@ -404,7 +433,7 @@ namespace GoruntuIsleme
             Rectangle secim = GercekResimSecimAlani();
             if (secim.Width < 3 || secim.Height < 3)
             {
-                MessageBox.Show("Lütfen kaynak resim üzerinde fare ile sürükleyerek geçerli bir alan seçiniz!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Lütfen kaynak resim üzerinde 2 noktaya tıklayarak geçerli bir dikdörtgen alan seçiniz!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -461,6 +490,28 @@ namespace GoruntuIsleme
                 {
                     p.DashStyle = DashStyle.Dash;
                     g.DrawRectangle(p, secim);
+                }
+            }
+
+            if (nokta1.HasValue)
+            {
+                using (Brush b = new SolidBrush(Color.FromArgb(220, 38, 38)))
+                using (Pen p = new Pen(Color.White, 1.5f))
+                {
+                    Rectangle r = new Rectangle(nokta1.Value.X - 5, nokta1.Value.Y - 5, 10, 10);
+                    g.FillRectangle(b, r);
+                    g.DrawRectangle(p, r);
+                }
+            }
+
+            if (nokta2.HasValue)
+            {
+                using (Brush b = new SolidBrush(Color.FromArgb(37, 99, 235)))
+                using (Pen p = new Pen(Color.White, 1.5f))
+                {
+                    Rectangle r = new Rectangle(nokta2.Value.X - 5, nokta2.Value.Y - 5, 10, 10);
+                    g.FillRectangle(b, r);
+                    g.DrawRectangle(p, r);
                 }
             }
         }

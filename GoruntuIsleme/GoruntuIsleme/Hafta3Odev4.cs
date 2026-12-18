@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -14,6 +16,7 @@ namespace GoruntuIsleme
         private ModernHapRozet rozetDegistirme;
         private ModernHapRozet rozetInterpolasyon;
 
+        private ModernKartPanel bilgiKarti;
         private ModernSurgu surguOran;
         private Label lblValOran;
         private Label lblAnaliz;
@@ -22,6 +25,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -123,19 +127,23 @@ namespace GoruntuIsleme
             btnModernBuyut.Click += btnBuyut_Click;
             pnlSag.Controls.Add(btnModernBuyut);
 
-            // Açık Mavi Yöntem Karşılaştırma Kartı
-            ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
+            // Açık Mavi Yöntem Karşılaştırma Kartı (Butona basılınca görünür)
+            bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
                 konum: new Point(18, 214),
-                boyut: new Size(252, 340),
+                boyut: new Size(252, 415),
                 icerikEtiketi: out Label lblBilgiKart
             );
+            lblBilgiKart.AutoSize = false;
+            lblBilgiKart.Dock = DockStyle.Fill;
+            lblBilgiKart.Font = new Font("Segoe UI", 8.5f);
             lblBilgiKart.Text =
                 "Yöntem Karşılaştırması:\n\n" +
-                "1. Orijinal Görüntü: Blok yapısını net gözlemlemek için maksimum 90×90 px boyutuna ölçeklenir.\n\n" +
-                "2. Piksel Değiştirme (a Şıkkı):\n" +
-                "Nearest Neighbor yöntemiyle her piksel ölçek katı kadar kopyalanır; keskin ama bloklu (pikselli) sonuç üretir.\n\n" +
-                "3. Bilineer İnterpolasyon (b Şıkkı):\n" +
-                "Komşu 4 pikselin ağırlıklı ortalamasını alarak yumuşak renk geçişleri oluşturur.";
+                "1. Orijinal: Blok yapısını görmek için en fazla 90×90 px.\n\n" +
+                "2. Piksel Değiştirme (a):\n" +
+                "Nearest Neighbor; keskin ama bloklu sonuç.\n\n" +
+                "3. Bilineer İnterpolasyon (b):\n" +
+                "4 komşunun ağırlıklı ortalaması; yumuşak geçiş.";
+            bilgiKarti.Visible = false;
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: 3 Karşılaştırma Kartı | Alt: Analiz Şeridi)
@@ -171,9 +179,9 @@ namespace GoruntuIsleme
             rozetDegistirme = new ModernHapRozet(); rozetDegistirme.MetinGuncelle("a) Bloklu");
             rozetInterpolasyon = new ModernHapRozet(); rozetInterpolasyon.MetinGuncelle("b) Yumuşak");
 
-            MevcutPictureBoxKartaTasi(goruntuIzgara, 0, 0, "Orijinal Küçük Resim", picOrijinal, FormGezintiYardimcisi.TemaZemin, rozetOrijinal);
-            MevcutPictureBoxKartaTasi(goruntuIzgara, 1, 0, "Piksel Değiştirme (Nearest)", picDegistirme, FormGezintiYardimcisi.TemaZemin, rozetDegistirme);
-            MevcutPictureBoxKartaTasi(goruntuIzgara, 2, 0, "Bilineer İnterpolasyon", picInterpolasyon, FormGezintiYardimcisi.TemaZemin, rozetInterpolasyon);
+            MevcutPictureBoxKartaTasi(goruntuIzgara, 0, 0, "Orijinal", picOrijinal, FormGezintiYardimcisi.TemaZemin, rozetOrijinal);
+            MevcutPictureBoxKartaTasi(goruntuIzgara, 1, 0, "Piksel Değiştirme", picDegistirme, FormGezintiYardimcisi.TemaZemin, rozetDegistirme);
+            MevcutPictureBoxKartaTasi(goruntuIzgara, 2, 0, "Bilineer", picInterpolasyon, FormGezintiYardimcisi.TemaZemin, rozetInterpolasyon);
 
             // Alt Analiz Şeridi
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
@@ -249,26 +257,48 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Büyütme İşlemi İçin Küçük Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta3-4.jpg";
 
-            orijinalBmp?.Dispose();
-            using (Bitmap temp = new Bitmap(dosyaYolu))
+            try
             {
-                int maxBoyut = 90;
-                if (temp.Width > maxBoyut || temp.Height > maxBoyut)
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
                 {
-                    double oran = Math.Min((double)maxBoyut / temp.Width, (double)maxBoyut / temp.Height);
-                    int yeniW = Math.Max(1, (int)(temp.Width * oran));
-                    int yeniH = Math.Max(1, (int)(temp.Height * oran));
-                    orijinalBmp = new Bitmap(temp, yeniW, yeniH);
+                    KucukGoruntuyuHazirla(temp);
                 }
-                else
-                {
-                    orijinalBmp = new Bitmap(temp);
-                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void KucukGoruntuyuHazirla(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+
+            int maxBoyut = 90;
+            if (kaynak.Width > maxBoyut || kaynak.Height > maxBoyut)
+            {
+                double oran = Math.Min((double)maxBoyut / kaynak.Width, (double)maxBoyut / kaynak.Height);
+                int yeniW = Math.Max(1, (int)(kaynak.Width * oran));
+                int yeniH = Math.Max(1, (int)(kaynak.Height * oran));
+                orijinalBmp = new Bitmap(kaynak, yeniW, yeniH);
+            }
+            else
+            {
+                orijinalBmp = new Bitmap(kaynak);
             }
 
             picOrijinal.Image?.Dispose();
@@ -287,6 +317,20 @@ namespace GoruntuIsleme
 
             lblAnaliz.Text = $"Küçük resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Büyütme oranını seçip karşılaştırabilirsiniz.";
             btnBuyut_Click(null, null);
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Büyütme İşlemi İçin Küçük Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            if (bilgiKarti != null)
+                bilgiKarti.Visible = false;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                KucukGoruntuyuHazirla(temp);
+            }
         }
 
         private void btnBuyut_Click(object sender, EventArgs e)
@@ -362,6 +406,9 @@ namespace GoruntuIsleme
             rozetDegistirme.MetinGuncelle($"{olcek}x • {hedefW}×{hedefH}");
             rozetInterpolasyon.MetinGuncelle($"{olcek}x • {hedefW}×{hedefH}");
             lblAnaliz.Text = $"Orijinal: {kaynakW}×{kaynakH} px → Büyütülmüş ({olcek}x): {hedefW}×{hedefH} px • Bloklu vs Yumuşak Geçiş karşılaştırılıyor.";
+
+            if (bilgiKarti != null)
+                bilgiKarti.Visible = true;
 
             this.Cursor = Cursors.Default;
         }

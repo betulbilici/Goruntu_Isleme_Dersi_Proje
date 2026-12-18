@@ -47,7 +47,20 @@
     <Content Remove="OrnekGorseller\hafta2-6.jpg" />
     <Content Remove="OrnekGorseller\hafta2-8.jpg" />
     <Content Remove="OrnekGorseller\hafta2-9.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-1.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-10.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-11.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-12.jpeg" />
+    <Content Remove="OrnekGorseller\hafta3-13.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-2.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-4.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-5.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-6.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-7.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-8.jpg" />
+    <Content Remove="OrnekGorseller\hafta3-9.jpg" />
     <Content Remove="OrnekGorseller\kisi_onplan.jpg" />
+    <Content Remove="OrnekGorseller\kucuk_test.png" />
     <Content Remove="OrnekGorseller\lena.png" />
     <Content Remove="OrnekGorseller\lena_rgb.jpg" />
   </ItemGroup>
@@ -64,7 +77,20 @@
     <EmbeddedResource Include="OrnekGorseller\hafta2-6.jpg" />
     <EmbeddedResource Include="OrnekGorseller\hafta2-8.jpg" />
     <EmbeddedResource Include="OrnekGorseller\hafta2-9.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-1.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-10.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-11.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-12.jpeg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-13.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-2.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-4.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-5.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-6.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-7.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-8.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta3-9.jpg" />
     <EmbeddedResource Include="OrnekGorseller\kisi_onplan.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\kucuk_test.png" />
     <EmbeddedResource Include="OrnekGorseller\lena.png" />
     <EmbeddedResource Include="OrnekGorseller\lena_rgb.jpg" />
   </ItemGroup>

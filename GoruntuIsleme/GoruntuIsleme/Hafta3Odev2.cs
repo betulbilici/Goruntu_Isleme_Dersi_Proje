@@ -1,6 +1,11 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -18,17 +23,24 @@ namespace GoruntuIsleme
         }
 
         private Bitmap orijinalBmp = null;
+        private Bitmap aktifShearBmp = null;
+
+        private PikselBilgi[] orijinalPikselDizisi = null;
         private PikselBilgi[] pikselDizisi = null;
+        private int orijinalGenislik = 0;
+        private int orijinalYukseklik = 0;
+
         private int resimGenisligi = 0;
         private int resimYuksekligi = 0;
 
-        // Eğme katsayıları (b katsayısı)
+        // Eğme katsayıları (görsel/raporlama amaçlı)
         private double egmeKatsayisiX = 0.0;
         private double egmeKatsayisiY = 0.0;
 
         // Fare ile kenarlardan tutma takibi
         private enum KenarTipi { Yok, Ust, Alt, Sol, Sag }
         private KenarTipi secilenKenar = KenarTipi.Yok;
+        private KenarTipi sonSabitKenar = KenarTipi.Alt;
         private Point fareBaslangicKonum;
         private double baslangicKatsayiX = 0.0;
         private double baslangicKatsayiY = 0.0;
@@ -45,6 +57,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -121,8 +134,14 @@ namespace GoruntuIsleme
             // Yatay Eğme (Shx) Sürgüsü (-120 ile +120 arası -> -1.20 ile +1.20)
             surguShx = SurguEkle(pnlSag, "Yatay Eğme (Shx)", -120, 120, 0, 134, out lblValShx, (val) =>
             {
-                egmeKatsayisiX = val / 100.0;
+                double yeniShx = val / 100.0;
+                double deltaShx = yeniShx - egmeKatsayisiX;
+                egmeKatsayisiX = yeniShx;
                 lblValShx.Text = $"{egmeKatsayisiX:F2}";
+
+                if (Math.Abs(deltaShx) > 1e-6)
+                    ShearUygulaVeGuncelle(deltaShx, 0.0, KenarTipi.Alt);
+
                 BilgiMetniniGuncelle();
                 picCanvas.Invalidate();
             });
@@ -130,8 +149,14 @@ namespace GoruntuIsleme
             // Dikey Eğme (Shy) Sürgüsü
             surguShy = SurguEkle(pnlSag, "Dikey Eğme (Shy)", -120, 120, 0, 192, out lblValShy, (val) =>
             {
-                egmeKatsayisiY = val / 100.0;
+                double yeniShy = val / 100.0;
+                double deltaShy = yeniShy - egmeKatsayisiY;
+                egmeKatsayisiY = yeniShy;
                 lblValShy.Text = $"{egmeKatsayisiY:F2}";
+
+                if (Math.Abs(deltaShy) > 1e-6)
+                    ShearUygulaVeGuncelle(0.0, deltaShy, KenarTipi.Sol);
+
                 BilgiMetniniGuncelle();
                 picCanvas.Invalidate();
             });
@@ -143,12 +168,12 @@ namespace GoruntuIsleme
                 icerikEtiketi: out lblFormulKart
             );
             lblFormulKart.Text =
-                "Uygulanan Formüller:\n" +
-                "• Yatay: x₂ = x₁ + 0.00 · y₁\n" +
-                "• Dikey: y₂ = +0.00 · x₁ + y₁\n\n" +
+                "Ters Eşleme (Piksel Dizisi):\n" +
+                "• Üst/Alt Sabit: x' = x + shx·(H - 1 - y)\n" +
+                "• Sol/Sağ Sabit: y' = y + shy·(W - 1 - x)\n\n" +
                 "Kullanım:\n" +
-                "• Kenar orta noktalarındaki siyah tutamaçlardan tutup sürükleyebilir veya yukarıdaki sürgüleri kullanabilirsiniz.\n" +
-                "• Tüm piksel koordinat ve renkleri bellekteki dizide korunur.";
+                "• Kenar tutamaçlarını sürükleyerek ardışık shear uygulayın.\n" +
+                "• Her adımda piksel koordinat/renk dizisi güncellenir.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: Ana Tuval Kartı | Alt: Analiz Şeridi)
@@ -281,59 +306,294 @@ namespace GoruntuIsleme
             return surgu;
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta3-2.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    BitmapiHazirlaVeDiziyiDoldur(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void BitmapiHazirlaVeDiziyiDoldur(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+            aktifShearBmp?.Dispose();
+
+            int hedefW = kaynak.Width;
+            int hedefH = kaynak.Height;
+            if (hedefW > 400 || hedefH > 400)
+            {
+                double oran = Math.Min(350.0 / hedefW, 350.0 / hedefH);
+                hedefW = Math.Max(1, (int)(hedefW * oran));
+                hedefH = Math.Max(1, (int)(hedefH * oran));
+            }
+
+            orijinalBmp = new Bitmap(hedefW, hedefH, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(orijinalBmp))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(kaynak, 0, 0, hedefW, hedefH);
+            }
+
+            orijinalGenislik = hedefW;
+            orijinalYukseklik = hedefH;
+            resimGenisligi = hedefW;
+            resimYuksekligi = hedefH;
+
+            orijinalPikselDizisi = BitmapToPikselDizisi(orijinalBmp);
+            pikselDizisi = (PikselBilgi[])orijinalPikselDizisi.Clone();
+            aktifShearBmp = PikselDizisiToBitmap(pikselDizisi, resimGenisligi, resimYuksekligi);
+
+            egmeKatsayisiX = 0.0;
+            egmeKatsayisiY = 0.0;
+            sonSabitKenar = KenarTipi.Alt;
+            surguShx.Value = 0;
+            surguShy.Value = 0;
+            lblValShx.Text = "0.00";
+            lblValShy.Text = "0.00";
+
+            BilgiMetniniGuncelle();
+            picCanvas.Invalidate();
+        }
+
+        private PikselBilgi[] BitmapToPikselDizisi(Bitmap bmp)
+        {
+            int w = bmp.Width;
+            int h = bmp.Height;
+            PikselBilgi[] dizi = new PikselBilgi[w * h];
+
+            BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = Math.Abs(data.Stride);
+                byte[] buffer = new byte[stride * h];
+                Marshal.Copy(data.Scan0, buffer, 0, buffer.Length);
+
+                int idx = 0;
+                for (int y = 0; y < h; y++)
+                {
+                    int row = y * stride;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int p = row + x * 4;
+                        byte b = buffer[p];
+                        byte g = buffer[p + 1];
+                        byte r = buffer[p + 2];
+                        byte a = buffer[p + 3];
+
+                        dizi[idx++] = new PikselBilgi
+                        {
+                            X = x,
+                            Y = y,
+                            Renk = Color.FromArgb(a, r, g, b)
+                        };
+                    }
+                }
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+
+            return dizi;
+        }
+
+        private Bitmap PikselDizisiToBitmap(PikselBilgi[] dizi, int w, int h)
+        {
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
+            BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                int stride = Math.Abs(data.Stride);
+                byte[] buffer = new byte[stride * h];
+
+                for (int i = 0; i < dizi.Length; i++)
+                {
+                    var pk = dizi[i];
+                    if (pk.X < 0 || pk.X >= w || pk.Y < 0 || pk.Y >= h) continue;
+                    int p = pk.Y * stride + pk.X * 4;
+                    buffer[p] = pk.Renk.B;
+                    buffer[p + 1] = pk.Renk.G;
+                    buffer[p + 2] = pk.Renk.R;
+                    buffer[p + 3] = pk.Renk.A;
+                }
+
+                Marshal.Copy(buffer, 0, data.Scan0, buffer.Length);
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+
+            return bmp;
+        }
+
+        // Ters eşleme ile gerçek piksel dizisi tabanlı shear (birikimli / ardışık eğme destekli)
+        private void ShearUygulaVeGuncelle(double dShx, double dShy, KenarTipi tutulanKenar)
+        {
+            if (pikselDizisi == null || resimGenisligi <= 0 || resimYuksekligi <= 0) return;
+
+            int w = resimGenisligi;
+            int h = resimYuksekligi;
+
+            // Tutulan kenarın karşı kenarı sabit kalır
+            KenarTipi sabitKenar;
+            if (tutulanKenar == KenarTipi.Ust) sabitKenar = KenarTipi.Alt;
+            else if (tutulanKenar == KenarTipi.Alt) sabitKenar = KenarTipi.Ust;
+            else if (tutulanKenar == KenarTipi.Sol) sabitKenar = KenarTipi.Sag;
+            else if (tutulanKenar == KenarTipi.Sag) sabitKenar = KenarTipi.Sol;
+            else sabitKenar = sonSabitKenar;
+
+            sonSabitKenar = sabitKenar;
+
+            // Kaynak pikselleri hızlı erişim için 2D/düz matrise al
+            Color[,] kaynakGrid = new Color[h, w];
+            for (int i = 0; i < pikselDizisi.Length; i++)
+            {
+                var pk = pikselDizisi[i];
+                if (pk.X >= 0 && pk.X < w && pk.Y >= 0 && pk.Y < h)
+                    kaynakGrid[pk.Y, pk.X] = pk.Renk;
+            }
+
+            // İleri eşleme ile hedef sınırlarını (taşan pikseller dahil) bul
+            double minX = 0, maxX = w - 1;
+            double minY = 0, maxY = h - 1;
+
+            PointF[] koseler =
+            {
+                new PointF(0, 0),
+                new PointF(w - 1, 0),
+                new PointF(w - 1, h - 1),
+                new PointF(0, h - 1)
+            };
+
+            foreach (var k in koseler)
+            {
+                double x = k.X;
+                double y = k.Y;
+
+                if (Math.Abs(dShx) > 1e-6)
+                {
+                    double dyRef = (sabitKenar == KenarTipi.Alt) ? (h - 1 - y) : y;
+                    x = x + dShx * dyRef;
+                }
+                if (Math.Abs(dShy) > 1e-6)
+                {
+                    double dxRef = (sabitKenar == KenarTipi.Sag) ? (w - 1 - x) : x;
+                    y = y + dShy * dxRef;
+                }
+
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+
+            int offsetX = (int)Math.Floor(minX);
+            int offsetY = (int)Math.Floor(minY);
+            int yeniW = Math.Max(1, (int)Math.Ceiling(maxX) - offsetX + 1);
+            int yeniH = Math.Max(1, (int)Math.Ceiling(maxY) - offsetY + 1);
+
+            // Çok büyük taşmalarda bellek şişmesini sınırla
+            if (yeniW > 1400) yeniW = 1400;
+            if (yeniH > 1400) yeniH = 1400;
+
+            PikselBilgi[] yeniDizi = new PikselBilgi[yeniW * yeniH];
+            int idx = 0;
+
+            // Ters eşleme döngüsü: hedef (xHedef, yHedef) -> kaynak (xKaynak, yKaynak)
+            for (int yHedef = 0; yHedef < yeniH; yHedef++)
+            {
+                double yWorld = yHedef + offsetY;
+                for (int xHedef = 0; xHedef < yeniW; xHedef++)
+                {
+                    double xWorld = xHedef + offsetX;
+
+                    double xKaynak = xWorld;
+                    double yKaynak = yWorld;
+
+                    if (Math.Abs(dShy) > 1e-6)
+                    {
+                        double dxRef = (sabitKenar == KenarTipi.Sag) ? (w - 1 - xKaynak) : xKaynak;
+                        yKaynak = yKaynak - dShy * dxRef;
+                    }
+
+                    if (Math.Abs(dShx) > 1e-6)
+                    {
+                        double dyRef = (sabitKenar == KenarTipi.Alt) ? (h - 1 - yKaynak) : yKaynak;
+                        xKaynak = xKaynak - dShx * dyRef;
+                    }
+
+                    int sx = (int)Math.Round(xKaynak);
+                    int sy = (int)Math.Round(yKaynak);
+
+                    Color renk = (sx >= 0 && sx < w && sy >= 0 && sy < h)
+                        ? kaynakGrid[sy, sx]
+                        : Color.Transparent;
+
+                    yeniDizi[idx++] = new PikselBilgi
+                    {
+                        X = xHedef,
+                        Y = yHedef,
+                        Renk = renk
+                    };
+                }
+            }
+
+            pikselDizisi = yeniDizi;
+            resimGenisligi = yeniW;
+            resimYuksekligi = yeniH;
+
+            Bitmap yeniBmp = PikselDizisiToBitmap(pikselDizisi, resimGenisligi, resimYuksekligi);
+            aktifShearBmp?.Dispose();
+            aktifShearBmp = yeniBmp;
+        }
+
         // 1. Resim Seçme ve Tüm Pikselleri Diziye Kaydetme
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Eğme (Shear) Dönüşümü İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalBmp?.Dispose();
             using (Bitmap temp = new Bitmap(dosyaYolu))
             {
-                int hedefW = temp.Width;
-                int hedefH = temp.Height;
-                if (hedefW > 400 || hedefH > 400)
-                {
-                    double oran = Math.Min(350.0 / hedefW, 350.0 / hedefH);
-                    hedefW = (int)(hedefW * oran);
-                    hedefH = (int)(hedefH * oran);
-                }
-                orijinalBmp = new Bitmap(temp, hedefW, hedefH);
+                BitmapiHazirlaVeDiziyiDoldur(temp);
             }
-
-            resimGenisligi = orijinalBmp.Width;
-            resimYuksekligi = orijinalBmp.Height;
-
-            pikselDizisi = new PikselBilgi[resimGenisligi * resimYuksekligi];
-            int index = 0;
-            for (int y1 = 0; y1 < resimYuksekligi; y1++)
-            {
-                for (int x1 = 0; x1 < resimGenisligi; x1++)
-                {
-                    pikselDizisi[index++] = new PikselBilgi
-                    {
-                        X = x1,
-                        Y = y1,
-                        Renk = orijinalBmp.GetPixel(x1, y1)
-                    };
-                }
-            }
-
-            egmeKatsayisiX = 0.0;
-            egmeKatsayisiY = 0.0;
-            surguShx.Value = 0;
-            surguShy.Value = 0;
-            lblValShx.Text = "0.00";
-            lblValShy.Text = "0.00";
-
-            BilgiMetniniGuncelle();
-            picCanvas.Invalidate();
         }
 
         private void btnSifirla_Click(object sender, EventArgs e)
         {
+            if (orijinalPikselDizisi == null) return;
+
+            resimGenisligi = orijinalGenislik;
+            resimYuksekligi = orijinalYukseklik;
+            pikselDizisi = (PikselBilgi[])orijinalPikselDizisi.Clone();
+
+            aktifShearBmp?.Dispose();
+            aktifShearBmp = PikselDizisiToBitmap(pikselDizisi, resimGenisligi, resimYuksekligi);
+
             egmeKatsayisiX = 0.0;
             egmeKatsayisiY = 0.0;
+            sonSabitKenar = KenarTipi.Alt;
             surguShx.Value = 0;
             surguShy.Value = 0;
             lblValShx.Text = "0.00";
@@ -343,7 +603,7 @@ namespace GoruntuIsleme
             picCanvas.Invalidate();
         }
 
-        // 2. Fare Olayları: Kenarları Yakalama
+        // 2. Fare Olayları: Kenarları Yakalama ve Ardışık (Kümülatif) Shear
         private void PicCanvas_MouseDown(object sender, MouseEventArgs e)
         {
             if (pikselDizisi == null || (rbFareyleSurukle != null && !rbFareyleSurukle.Checked)) return;
@@ -378,20 +638,36 @@ namespace GoruntuIsleme
                 int dx = e.X - fareBaslangicKonum.X;
                 int dy = e.Y - fareBaslangicKonum.Y;
 
+                double yeniShx = egmeKatsayisiX;
+                double yeniShy = egmeKatsayisiY;
+
                 if (secilenKenar == KenarTipi.Ust)
-                    egmeKatsayisiX = baslangicKatsayiX + ((double)dx / resimYuksekligi);
+                    yeniShx = baslangicKatsayiX + ((double)dx / Math.Max(1, resimYuksekligi));
                 else if (secilenKenar == KenarTipi.Alt)
-                    egmeKatsayisiX = baslangicKatsayiX - ((double)dx / resimYuksekligi);
+                    yeniShx = baslangicKatsayiX - ((double)dx / Math.Max(1, resimYuksekligi));
                 else if (secilenKenar == KenarTipi.Sag)
-                    egmeKatsayisiY = baslangicKatsayiY + ((double)dy / resimGenisligi);
+                    yeniShy = baslangicKatsayiY + ((double)dy / Math.Max(1, resimGenisligi));
                 else if (secilenKenar == KenarTipi.Sol)
-                    egmeKatsayisiY = baslangicKatsayiY - ((double)dy / resimGenisligi);
+                    yeniShy = baslangicKatsayiY - ((double)dy / Math.Max(1, resimGenisligi));
 
-                egmeKatsayisiX = Math.Clamp(egmeKatsayisiX, -1.2, 1.2);
-                egmeKatsayisiY = Math.Clamp(egmeKatsayisiY, -1.2, 1.2);
+                yeniShx = Math.Clamp(yeniShx, -1.2, 1.2);
+                yeniShy = Math.Clamp(yeniShy, -1.2, 1.2);
 
-                surguShx.Value = (int)Math.Round(egmeKatsayisiX * 100);
-                surguShy.Value = (int)Math.Round(egmeKatsayisiY * 100);
+                double deltaX = yeniShx - egmeKatsayisiX;
+                double deltaY = yeniShy - egmeKatsayisiY;
+
+                if (Math.Abs(deltaX) > 1e-6 || Math.Abs(deltaY) > 1e-6)
+                {
+                    ShearUygulaVeGuncelle(deltaX, deltaY, secilenKenar);
+                    egmeKatsayisiX = yeniShx;
+                    egmeKatsayisiY = yeniShy;
+                    fareBaslangicKonum = e.Location;
+                    baslangicKatsayiX = egmeKatsayisiX;
+                    baslangicKatsayiY = egmeKatsayisiY;
+                }
+
+                surguShx.Value = Math.Clamp((int)Math.Round(egmeKatsayisiX * 100), surguShx.Minimum, surguShx.Maximum);
+                surguShy.Value = Math.Clamp((int)Math.Round(egmeKatsayisiY * 100), surguShy.Minimum, surguShy.Maximum);
                 lblValShx.Text = $"{egmeKatsayisiX:F2}";
                 lblValShy.Text = $"{egmeKatsayisiY:F2}";
 
@@ -415,25 +691,31 @@ namespace GoruntuIsleme
                 return;
             }
 
-            lblFormulKart.Text =
-                "Uygulanan Formüller:\n" +
-                $"• Yatay: x₂ = x₁ {(egmeKatsayisiX >= 0 ? "+" : "-")} {Math.Abs(egmeKatsayisiX):F2} · y₁\n" +
-                $"• Dikey: y₂ = {(egmeKatsayisiY >= 0 ? "+" : "-")}{Math.Abs(egmeKatsayisiY):F2} · x₁ + y₁\n\n" +
-                $"Dizide Korunan Piksel:\n• {pikselDizisi.Length:N0} piksel ({resimGenisligi}×{resimYuksekligi} px)\n\n" +
-                "İpucu: Siyah kenar tutamaçlarını sürükleyerek eğmeyi canlı değiştirebilirsiniz.";
+            string sabitEtiket = sonSabitKenar == KenarTipi.Alt ? "y = H - 1 (Alt)"
+                : sonSabitKenar == KenarTipi.Ust ? "y = 0 (Üst)"
+                : sonSabitKenar == KenarTipi.Sol ? "x = 0 (Sol)" : "x = W - 1 (Sağ)";
 
-            lblAnaliz.Text = $"Shx = {egmeKatsayisiX:F2}, Shy = {egmeKatsayisiY:F2} • Dizide korunan piksel: {pikselDizisi.Length:N0}";
+            lblFormulKart.Text =
+                "Ters Eşleme (Piksel Dizisi):\n" +
+                $"• Yatay: x' = x {(egmeKatsayisiX >= 0 ? "+" : "-")} {Math.Abs(egmeKatsayisiX):F2}·(H-1-y)\n" +
+                $"• Dikey: y' = y {(egmeKatsayisiY >= 0 ? "+" : "-")} {Math.Abs(egmeKatsayisiY):F2}·(W-1-x)\n" +
+                $"• Sabit Kenar: {sabitEtiket}\n\n" +
+                $"Dizideki Piksel: {pikselDizisi.Length:N0} ({resimGenisligi}×{resimYuksekligi} px)";
+
+            lblAnaliz.Text = $"Shx = {egmeKatsayisiX:F2}, Shy = {egmeKatsayisiY:F2} • Sabit: {sabitEtiket} • Dizi: {resimGenisligi}×{resimYuksekligi}";
         }
 
         private KenarTipi HangiKenarUzerinde(Point p)
         {
-            int ox = (picCanvas.Width - resimGenisligi) / 2;
-            int oy = (picCanvas.Height - resimYukseklikHesapla()) / 2;
+            if (resimGenisligi <= 0 || resimYuksekligi <= 0) return KenarTipi.Yok;
 
-            PointF pUst = new PointF(ox + (resimGenisligi / 2f) + (float)(egmeKatsayisiX * (-resimYuksekligi / 2f)), oy);
-            PointF pAlt = new PointF(ox + (resimGenisligi / 2f) + (float)(egmeKatsayisiX * (resimYuksekligi / 2f)), oy + resimYuksekligi);
-            PointF pSol = new PointF(ox, oy + (resimYuksekligi / 2f) - (float)(egmeKatsayisiY * (resimGenisligi / 2f)));
-            PointF pSag = new PointF(ox + resimGenisligi, oy + (resimYuksekligi / 2f) + (float)(egmeKatsayisiY * (resimGenisligi / 2f)));
+            int ox = (picCanvas.Width - resimGenisligi) / 2;
+            int oy = (picCanvas.Height - resimYuksekligi) / 2;
+
+            PointF pUst = new PointF(ox + resimGenisligi / 2f, oy);
+            PointF pAlt = new PointF(ox + resimGenisligi / 2f, oy + resimYuksekligi);
+            PointF pSol = new PointF(ox, oy + resimYuksekligi / 2f);
+            PointF pSag = new PointF(ox + resimGenisligi, oy + resimYuksekligi / 2f);
 
             int tol = 18;
             if (Math.Abs(p.X - pUst.X) <= tol && Math.Abs(p.Y - pUst.Y) <= tol) return KenarTipi.Ust;
@@ -444,15 +726,12 @@ namespace GoruntuIsleme
             return KenarTipi.Yok;
         }
 
-        private int resimYukseklikHesapla() => resimYuksekligi > 0 ? resimYuksekligi : 200;
-
-        // 3. Orijinal Mavi Kutu + Eğilmiş Resim ve Tutamaç Çizimi
+        // 3. Orijinal Mavi Kutu + Piksel Dizisinden Üretilen Eğilmiş Resim ve Tutamaç Çizimi
         private void PicCanvas_Paint(object sender, PaintEventArgs e)
         {
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            // Arka plana hafif koordinat ızgarası çiz
             using (Pen pIzgara = new Pen(Color.FromArgb(226, 232, 240), 1))
             {
                 for (int x = 0; x < picCanvas.Width; x += 40)
@@ -461,71 +740,43 @@ namespace GoruntuIsleme
                     g.DrawLine(pIzgara, 0, y, picCanvas.Width, y);
             }
 
-            if (pikselDizisi == null || orijinalBmp == null) return;
+            if (pikselDizisi == null || aktifShearBmp == null || orijinalBmp == null) return;
 
-            int ox = (picCanvas.Width - resimGenisligi) / 2;
-            int oy = (picCanvas.Height - resimYuksekligi) / 2;
+            int refX = (picCanvas.Width - orijinalGenislik) / 2;
+            int refY = (picCanvas.Height - orijinalYukseklik) / 2;
 
             // 1. Orijinal Mavi Çerçeve (Sabit Referans Dikdörtgen)
-            Rectangle orijinalKutu = new Rectangle(ox, oy, resimGenisligi, resimYuksekligi);
+            Rectangle orijinalKutu = new Rectangle(refX, refY, orijinalGenislik, orijinalYukseklik);
             using (Pen pMavi = new Pen(Color.FromArgb(14, 165, 233), 1.5f))
             {
                 g.DrawRectangle(pMavi, orijinalKutu);
             }
 
-            Point[] maviKoseler =
-            {
-                new Point(ox, oy),
-                new Point(ox + resimGenisligi, oy),
-                new Point(ox + resimGenisligi, oy + resimYuksekligi),
-                new Point(ox, oy + resimYuksekligi)
-            };
-
-            int maviK = 6;
-            using (Brush bMavi = new SolidBrush(Color.FromArgb(56, 189, 248)))
-            {
-                foreach (var mk in maviKoseler)
-                {
-                    g.FillRectangle(bMavi, mk.X - maviK / 2, mk.Y - maviK / 2, maviK, maviK);
-                }
-            }
-
-            // 2. Eğilmiş Resim ve Damalı Arka Plan
-            PointF kSolUst = FormulleDonustur(0, 0, ox, oy);
-            PointF kSagUst = FormulleDonustur(resimGenisligi, 0, ox, oy);
-            PointF kSagAlt = FormulleDonustur(resimGenisligi, resimYuksekligi, ox, oy);
-            PointF kSolAlt = FormulleDonustur(0, resimYuksekligi, ox, oy);
-            PointF[] koseler = { kSolUst, kSagUst, kSagAlt, kSolAlt };
+            // 2. Piksel Dizisinden Üretilen Eğilmiş Bitmap
+            int ox = (picCanvas.Width - resimGenisligi) / 2;
+            int oy = (picCanvas.Height - resimYuksekligi) / 2;
+            Rectangle hedefKutu = new Rectangle(ox, oy, resimGenisligi, resimYuksekligi);
 
             using (HatchBrush damaBrush = new HatchBrush(HatchStyle.LargeCheckerBoard, Color.White, Color.Gainsboro))
             {
-                g.FillPolygon(damaBrush, koseler);
+                g.FillRectangle(damaBrush, hedefKutu);
             }
 
-            using (Matrix mat = new Matrix())
-            {
-                mat.Translate(ox + resimGenisligi / 2f, oy + resimYuksekligi / 2f);
-                mat.Shear((float)egmeKatsayisiX, (float)egmeKatsayisiY);
-                mat.Translate(-(ox + resimGenisligi / 2f), -(oy + resimYuksekligi / 2f));
+            g.DrawImage(aktifShearBmp, hedefKutu);
 
-                g.Transform = mat;
-                g.DrawImage(orijinalBmp, ox, oy, resimGenisligi, resimYuksekligi);
-                g.ResetTransform();
-            }
-
-            // 3. Eğilmiş Resmin Çerçevesi ve Siyah Tutamaçları
+            // 3. Çerçeve ve Kenar Tutamaçları
             using (Pen cercevePen = new Pen(Color.FromArgb(30, 41, 59), 1.4f))
             {
-                g.DrawPolygon(cercevePen, koseler);
+                g.DrawRectangle(cercevePen, hedefKutu);
             }
 
-            PointF ustOrta = new PointF((kSolUst.X + kSagUst.X) / 2f, (kSolUst.Y + kSagUst.Y) / 2f);
-            PointF altOrta = new PointF((kSolAlt.X + kSagAlt.X) / 2f, (kSolAlt.Y + kSagAlt.Y) / 2f);
-            PointF solOrta = new PointF((kSolUst.X + kSolAlt.X) / 2f, (kSolUst.Y + kSolAlt.Y) / 2f);
-            PointF sagOrta = new PointF((kSagUst.X + kSagAlt.X) / 2f, (kSagUst.Y + kSagAlt.Y) / 2f);
+            PointF ustOrta = new PointF(ox + resimGenisligi / 2f, oy);
+            PointF altOrta = new PointF(ox + resimGenisligi / 2f, oy + resimYuksekligi);
+            PointF solOrta = new PointF(ox, oy + resimYuksekligi / 2f);
+            PointF sagOrta = new PointF(ox + resimGenisligi, oy + resimYuksekligi / 2f);
             PointF merkezNokta = new PointF(ox + resimGenisligi / 2f, oy + resimYuksekligi / 2f);
 
-            PointF[] siyahTutamaclar = { kSolUst, kSagUst, kSagAlt, kSolAlt, ustOrta, altOrta, solOrta, sagOrta, merkezNokta };
+            PointF[] siyahTutamaclar = { ustOrta, altOrta, solOrta, sagOrta, merkezNokta };
 
             int k = 8;
             using (Brush bSiyah = new SolidBrush(Color.FromArgb(15, 23, 42)))
@@ -540,23 +791,10 @@ namespace GoruntuIsleme
             }
         }
 
-        private PointF FormulleDonustur(int x1, int y1, int ox, int oy)
-        {
-            double relX = x1 - (resimGenisligi / 2.0);
-            double relY = y1 - (resimYuksekligi / 2.0);
-
-            double x2 = relX + (egmeKatsayisiX * relY);
-            double y2 = relY + (egmeKatsayisiY * relX);
-
-            return new PointF(
-                (float)(ox + (resimGenisligi / 2.0) + x2),
-                (float)(oy + (resimYuksekligi / 2.0) + y2)
-            );
-        }
-
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             orijinalBmp?.Dispose();
+            aktifShearBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }

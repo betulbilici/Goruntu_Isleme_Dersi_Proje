@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -13,9 +15,13 @@ namespace GoruntuIsleme
     {
         private Mat orijinalMat = null;
         private Mat guncelMat = null;
+        private Mat tasinmisTuvalMat = null;
+
+        private double goruntuOlcegi = 1.0;
+        private Rectangle cizilenResimDikdortgeni = Rectangle.Empty;
 
         // Taşıma koordinatları (Resmin Canvas üzerindeki konumu)
-        private Point resimKonum = new Point(50, 50);
+        private Point resimKonum = new Point(40, 30);
 
         // a) Tıklayarak taşıma için noktalar
         private Point? ilkTikNokta = null;
@@ -35,27 +41,32 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
         {
-            // 1. Form Temel Ayarları (1250x750, Standart Kenarlık ve X ile Ana Menüye Dönüş)
             FormGezintiYardimcisi.FormuHazirla(this);
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.Text = "Hafta 3 - Ödev 1: Resim Taşıma ve Açılı Aynalama";
 
-            // Designer'daki tüm eski kontrolleri gizle
             foreach (Control ctrl in this.Controls)
             {
                 ctrl.Visible = false;
             }
 
-            // 2. Üst Gezinti Barı (Hafta 3'ün ilk ödevi olduğu için önceki linki yok)
             Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
                 form: this,
                 baslik: "Hafta 3 - Ödev 1 | Resim Taşıma (2 Nokta / Sürükleme) ve Açılı Aynalama",
-                oncekiYazi: "",
-                oncekiTikla: null,
+                oncekiYazi: "< Hafta 2",
+                oncekiTikla: () =>
+                {
+                    Form h2 = Application.OpenForms["Hafta2Odev10"];
+                    if (h2 != null)
+                        FormGezintiYardimcisi.FormGecisYap(this, h2);
+                    else
+                        FormGezintiYardimcisi.FormGecisYap(this, new Hafta2Odev10());
+                },
                 sonrakiYazi: "Ödev 2 >",
                 sonrakiTikla: () =>
                 {
@@ -67,7 +78,6 @@ namespace GoruntuIsleme
                 }
             );
 
-            // 3. Sağ Kontrol Paneli
             Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 300);
 
             Label lblKontrolBaslik = new Label
@@ -80,7 +90,6 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblKontrolBaslik);
 
-            // Resim Seç & Sıfırla Butonları
             ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Resim Seç", true, 132, 38);
             btnModernResimSec.Location = new Point(18, 46);
             btnModernResimSec.Click += btnResimSec_Click;
@@ -91,7 +100,6 @@ namespace GoruntuIsleme
             btnModernSifirla.Click += btnSifirla_Click;
             pnlSag.Controls.Add(btnModernSifirla);
 
-            // İşlem Modu Seçimi Kartı (Designer RadioButton'larını içeri taşıyarak koruyoruz)
             ModernKartPanel modKart = new ModernKartPanel
             {
                 Location = new Point(18, 94),
@@ -139,7 +147,6 @@ namespace GoruntuIsleme
 
             pnlSag.Controls.Add(modKart);
 
-            // Açı (θ) Modern Sürgüsü
             Label lblAciBaslik = new Label
             {
                 Text = "Ayna Ekseni Açısı (θ)",
@@ -176,28 +183,26 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(surguAci);
 
-            // Aynalamayı Uygula Butonu
             ModernHapButon btnModernAynala = FormGezintiYardimcisi.ModernButonOlustur("🪞 Aynalamayı Uygula (Formül)", true, 262, 38);
             btnModernAynala.Location = new Point(18, 286);
             btnModernAynala.Click += btnAynala_Click;
             pnlSag.Controls.Add(btnModernAynala);
 
-            // Açık Mavi Formül ve Kullanım Kartı
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new Point(18, 336),
-                boyut: new Size(262, 240),
+                konum: new Point(18, 334),
+                boyut: new Size(262, 285),
                 icerikEtiketi: out Label lblAciklamaKart
             );
             lblAciklamaKart.Text =
-                "Açılı Aynalama Formülü:\n" +
-                "Δ = (x₂ - x₀)·sin(θ) - (y₂ - y₀)·cos(θ)\n" +
-                "x₁ = x₂ - 2·Δ·sin(θ)\n" +
-                "y₁ = y₂ + 2·Δ·cos(θ)\n\n" +
-                "• a) Modu: Önce resim üstüne, sonra hedef konuma tıklayın.\n" +
-                "• b) Modu: Resmi basılı tutup sürükleyin.";
+                "Açılı Aynalama Çıkarılışı:\n" +
+                "1) Merkeze ötele: T(-x0,-y0)\n" +
+                "2) θ yansıt: R(-θ)·F·R(θ)\n" +
+                "3) Geri ötele: T(+x0,+y0)\n" +
+                "Δ = (x2-x0)sinθ - (y2-y0)cosθ\n" +
+                "x1 = x2 - 2Δsinθ, y1 = y2 + 2Δcosθ\n" +
+                "Taşıma: x2=x1+Tx, y2=y1+Ty";
             pnlSag.Controls.Add(bilgiKarti);
 
-            // 4. Orta Çalışma Alanı (Üst: Çalışma Tuvali Kartı | Alt: Analiz Şeridi)
             Panel pnlOrta = new Panel
             {
                 Dock = DockStyle.Fill,
@@ -214,7 +219,6 @@ namespace GoruntuIsleme
             anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
             anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Absolute, 50f));
 
-            // Tuval Kartı
             ModernKartPanel tuvalKart = new ModernKartPanel
             {
                 Dock = DockStyle.Fill,
@@ -241,7 +245,7 @@ namespace GoruntuIsleme
             pnlTuvalUst.Controls.Add(lblTuvalBaslik);
 
             rozetTuval = new ModernHapRozet();
-            rozetTuval.MetinGuncelle("Konum: (50, 50)");
+            rozetTuval.MetinGuncelle("Konum: (40, 30)");
             rozetTuval.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             rozetTuval.Location = new Point(pnlTuvalUst.Width - rozetTuval.Width - 2, 1);
             pnlTuvalUst.Resize += (s, e) =>
@@ -264,11 +268,19 @@ namespace GoruntuIsleme
             picCanvas.MouseMove += PicCanvas_MouseMove;
             picCanvas.MouseUp += PicCanvas_MouseUp;
             picCanvas.Paint += PicCanvas_Paint;
+            picCanvas.Resize += (s, e) =>
+            {
+                if (guncelMat != null)
+                {
+                    VarsayilanOlcegiHesapla();
+                    PikselBazliTasi(resimKonum.X, resimKonum.Y);
+                    TuvaliCiz();
+                }
+            };
 
             tuvalKart.Controls.Add(picCanvas);
             tuvalKart.Controls.Add(pnlTuvalUst);
 
-            // Alt Analiz Şeridi
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
                 "Lütfen bir resim seçin ve sağ panelden işlem modunu (Tıklayarak Taşıma, Sürükleme veya Açılı Aynalama) belirleyin.",
                 out lblAnaliz,
@@ -281,6 +293,72 @@ namespace GoruntuIsleme
 
             this.Controls.Add(pnlOrta);
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
+        }
+
+        private void VarsayilanOlcegiHesapla()
+        {
+            if (guncelMat == null || picCanvas == null || picCanvas.Width <= 0 || picCanvas.Height <= 0)
+            {
+                goruntuOlcegi = 1.0;
+                return;
+            }
+
+            double hedefH = picCanvas.Height * 0.80;
+            double hedefW = picCanvas.Width * 0.55;
+            double olcekH = hedefH / Math.Max(1, guncelMat.Height);
+            double olcekW = hedefW / Math.Max(1, guncelMat.Width);
+
+            // Küçük görselleri tuvali dolduracak şekilde büyüt, çok büyükse sığdır
+            goruntuOlcegi = Math.Clamp(Math.Min(olcekH, olcekW), 0.35, 3.0);
+        }
+
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta3-1.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    orijinalMat?.Dispose();
+                    guncelMat?.Dispose();
+
+                    orijinalMat = new Mat();
+                    if (yuklenen.Channels() == 1)
+                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        yuklenen.CopyTo(orijinalMat);
+
+                    guncelMat = orijinalMat.Clone();
+                    resimKonum = new Point(40, 30);
+                    ilkTikNokta = null;
+                    ikinciTikNokta = null;
+
+                    VarsayilanOlcegiHesapla();
+                    PikselBazliTasi(resimKonum.X, resimKonum.Y);
+                    rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
+                    lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px, ölçek ×{goruntuOlcegi:F2}) • Seçili mod ile işlem yapabilirsiniz.";
+                    TuvaliCiz();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -299,12 +377,14 @@ namespace GoruntuIsleme
             }
 
             guncelMat = orijinalMat.Clone();
-            resimKonum = new Point(50, 50);
+            resimKonum = new Point(40, 30);
             ilkTikNokta = null;
             ikinciTikNokta = null;
 
+            VarsayilanOlcegiHesapla();
+            PikselBazliTasi(resimKonum.X, resimKonum.Y);
             rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
-            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Seçili mod ile tuval üzerinde işlem yapabilirsiniz.";
+            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px, ölçek ×{goruntuOlcegi:F2}) • Seçili mod ile işlem yapabilirsiniz.";
             TuvaliCiz();
         }
 
@@ -314,28 +394,67 @@ namespace GoruntuIsleme
 
             guncelMat?.Dispose();
             guncelMat = orijinalMat.Clone();
-            resimKonum = new Point(50, 50);
+            resimKonum = new Point(40, 30);
             ilkTikNokta = null;
             ikinciTikNokta = null;
 
-            rozetTuval.MetinGuncelle("Konum: (50, 50)");
+            VarsayilanOlcegiHesapla();
+            PikselBazliTasi(resimKonum.X, resimKonum.Y);
+            rozetTuval.MetinGuncelle("Konum: (40, 30)");
             lblAnaliz.Text = "Resim ve tuval konumu başlangıç haline sıfırlandı.";
             TuvaliCiz();
+        }
+
+        // Ders mantığına uygun piksel bazlı taşıma: x2 = x1 + Tx, y2 = y1 + Ty (ölçeklenmiş kaynak üzerinden)
+        private void PikselBazliTasi(int tx, int ty)
+        {
+            if (guncelMat == null || picCanvas == null || picCanvas.Width <= 0 || picCanvas.Height <= 0)
+                return;
+
+            int tuvalW = picCanvas.Width;
+            int tuvalH = picCanvas.Height;
+
+            int olcekliW = Math.Max(1, (int)Math.Round(guncelMat.Width * goruntuOlcegi));
+            int olcekliH = Math.Max(1, (int)Math.Round(guncelMat.Height * goruntuOlcegi));
+
+            using (Mat olcekliKaynak = new Mat())
+            {
+                Cv2.Resize(guncelMat, olcekliKaynak, new OpenCvSharp.Size(olcekliW, olcekliH), 0, 0, InterpolationFlags.Linear);
+
+                Mat hedefMat = new Mat(tuvalH, tuvalW, MatType.CV_8UC3, new Scalar(241, 245, 249));
+
+                for (int y1 = 0; y1 < olcekliH; y1++)
+                {
+                    int y2 = y1 + ty;
+                    if (y2 < 0 || y2 >= tuvalH) continue;
+
+                    for (int x1 = 0; x1 < olcekliW; x1++)
+                    {
+                        int x2 = x1 + tx;
+                        if (x2 < 0 || x2 >= tuvalW) continue;
+
+                        hedefMat.Set(y2, x2, olcekliKaynak.At<Vec3b>(y1, x1));
+                    }
+                }
+
+                tasinmisTuvalMat?.Dispose();
+                tasinmisTuvalMat = hedefMat;
+                cizilenResimDikdortgeni = new Rectangle(tx, ty, olcekliW, olcekliH);
+            }
         }
 
         private void PicCanvas_MouseDown(object sender, MouseEventArgs e)
         {
             if (guncelMat == null) return;
 
-            // MOD 1: a) Tıklayarak Resmi Taşıma (2 Nokta Seçimi)
             if (rbTiklayarakTasi != null && rbTiklayarakTasi.Checked)
             {
-                if (!ilkTikNokta.HasValue)
+                if (!ilkTikNokta.HasValue || (ilkTikNokta.HasValue && ikinciTikNokta.HasValue))
                 {
-                    Rectangle resimAlani = new Rectangle(resimKonum.X, resimKonum.Y, guncelMat.Width, guncelMat.Height);
-                    if (resimAlani.Contains(e.Location))
+                    if (cizilenResimDikdortgeni.Contains(e.Location))
                     {
                         ilkTikNokta = e.Location;
+                        ikinciTikNokta = null;
                         lblAnaliz.Text = $"1. Nokta seçildi: ({e.X}, {e.Y}) • Şimdi taşımak istediğiniz 2. hedef konuma tıklayın.";
                         TuvaliCiz();
                     }
@@ -352,19 +471,16 @@ namespace GoruntuIsleme
                     int dy = ikinciTikNokta.Value.Y - ilkTikNokta.Value.Y;
 
                     resimKonum = new Point(resimKonum.X + dx, resimKonum.Y + dy);
-                    rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
-                    lblAnaliz.Text = $"Resim taşındı • Öteleme vektörü: dx = {dx}, dy = {dy} • Yeni konum: ({resimKonum.X}, {resimKonum.Y})";
+                    PikselBazliTasi(resimKonum.X, resimKonum.Y);
 
-                    ilkTikNokta = null;
-                    ikinciTikNokta = null;
+                    rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
+                    lblAnaliz.Text = $"Resim taşındı (x2=x1+{dx}, y2=y1+{dy}) • Yeni konum: ({resimKonum.X}, {resimKonum.Y})";
                     TuvaliCiz();
                 }
             }
-            // MOD 2: b) Basılı Tutup Sürükleyerek Taşıma
             else if (rbSurukleTasi != null && rbSurukleTasi.Checked)
             {
-                Rectangle resimAlani = new Rectangle(resimKonum.X, resimKonum.Y, guncelMat.Width, guncelMat.Height);
-                if (resimAlani.Contains(e.Location))
+                if (cizilenResimDikdortgeni.Contains(e.Location))
                 {
                     surukleniyor = true;
                     suruklemeBaslangicFare = e.Location;
@@ -382,6 +498,8 @@ namespace GoruntuIsleme
                 int dy = e.Y - suruklemeBaslangicFare.Y;
 
                 resimKonum = new Point(suruklemeBaslangicResim.X + dx, suruklemeBaslangicResim.Y + dy);
+                PikselBazliTasi(resimKonum.X, resimKonum.Y);
+
                 rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
                 lblAnaliz.Text = $"Sürükleniyor... Güncel konum: ({resimKonum.X}, {resimKonum.Y})";
                 TuvaliCiz();
@@ -394,11 +512,12 @@ namespace GoruntuIsleme
             {
                 surukleniyor = false;
                 picCanvas.Cursor = Cursors.Default;
+                PikselBazliTasi(resimKonum.X, resimKonum.Y);
                 lblAnaliz.Text = $"Sürükleme tamamlandı • Yeni konum: ({resimKonum.X}, {resimKonum.Y})";
+                TuvaliCiz();
             }
         }
 
-        // c) Formül ile Açılı Aynalama
         private void btnAynala_Click(object sender, EventArgs e)
         {
             if (orijinalMat == null)
@@ -442,6 +561,7 @@ namespace GoruntuIsleme
 
             guncelMat?.Dispose();
             guncelMat = aynalanmisMat;
+            PikselBazliTasi(resimKonum.X, resimKonum.Y);
 
             lblAnaliz.Text = $"Açılı aynalama formülü uygulandı • Merkez: ({x0:F0}, {y0:F0}), Ayna Açısı θ = {thetaDerece}°";
             TuvaliCiz();
@@ -458,7 +578,6 @@ namespace GoruntuIsleme
             Graphics g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
-            // Arka plana hafif koordinat ızgarası çiz
             using (Pen pIzgara = new Pen(Color.FromArgb(226, 232, 240), 1))
             {
                 for (int x = 0; x < picCanvas.Width; x += 40)
@@ -467,26 +586,29 @@ namespace GoruntuIsleme
                     g.DrawLine(pIzgara, 0, y, picCanvas.Width, y);
             }
 
-            if (guncelMat != null)
+            if (tasinmisTuvalMat != null)
             {
-                using (Bitmap bmp = BitmapConverter.ToBitmap(guncelMat))
+                using (Bitmap bmp = BitmapConverter.ToBitmap(tasinmisTuvalMat))
                 {
-                    g.DrawImage(bmp, resimKonum.X, resimKonum.Y, guncelMat.Width, guncelMat.Height);
+                    g.DrawImage(bmp, 0, 0);
                 }
+            }
 
+            if (guncelMat != null && !cizilenResimDikdortgeni.IsEmpty)
+            {
                 using (Pen pCerceve = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
                 {
-                    g.DrawRectangle(pCerceve, resimKonum.X, resimKonum.Y, guncelMat.Width, guncelMat.Height);
+                    g.DrawRectangle(pCerceve, cizilenResimDikdortgeni);
                 }
 
                 if (rbAynala != null && rbAynala.Checked && surguAci != null)
                 {
-                    double x0 = resimKonum.X + (guncelMat.Width / 2.0);
-                    double y0 = resimKonum.Y + (guncelMat.Height / 2.0);
+                    double x0 = cizilenResimDikdortgeni.Left + (cizilenResimDikdortgeni.Width / 2.0);
+                    double y0 = cizilenResimDikdortgeni.Top + (cizilenResimDikdortgeni.Height / 2.0);
                     double aciRad = surguAci.Value * Math.PI / 180.0;
 
-                    float dx = (float)(Math.Cos(aciRad) * 220);
-                    float dy = (float)(Math.Sin(aciRad) * 220);
+                    float dx = (float)(Math.Cos(aciRad) * 260);
+                    float dy = (float)(Math.Sin(aciRad) * 260);
 
                     using (Pen pAyna = new Pen(Color.FromArgb(14, 165, 233), 2.5f) { DashStyle = DashStyle.Dash })
                     {
@@ -501,8 +623,21 @@ namespace GoruntuIsleme
                 using (Pen p = new Pen(Color.White, 2))
                 {
                     int k = 10;
-                    g.FillEllipse(b, ilkTikNokta.Value.X - (k / 2), ilkTikNokta.Value.Y - (k / 2), k, k);
-                    g.DrawEllipse(p, ilkTikNokta.Value.X - (k / 2), ilkTikNokta.Value.Y - (k / 2), k, k);
+                    Rectangle kare1 = new Rectangle(ilkTikNokta.Value.X - (k / 2), ilkTikNokta.Value.Y - (k / 2), k, k);
+                    g.FillRectangle(b, kare1);
+                    g.DrawRectangle(p, kare1);
+                }
+            }
+
+            if (ikinciTikNokta.HasValue)
+            {
+                using (Brush b = new SolidBrush(Color.FromArgb(14, 165, 233)))
+                using (Pen p = new Pen(Color.White, 2))
+                {
+                    int k = 10;
+                    Rectangle kare2 = new Rectangle(ikinciTikNokta.Value.X - (k / 2), ikinciTikNokta.Value.Y - (k / 2), k, k);
+                    g.FillRectangle(b, kare2);
+                    g.DrawRectangle(p, kare2);
                 }
             }
         }
@@ -511,6 +646,7 @@ namespace GoruntuIsleme
         {
             orijinalMat?.Dispose();
             guncelMat?.Dispose();
+            tasinmisTuvalMat?.Dispose();
             base.OnFormClosed(e);
         }
     }

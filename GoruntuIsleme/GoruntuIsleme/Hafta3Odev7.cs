@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -26,6 +28,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -282,16 +285,37 @@ namespace GoruntuIsleme
             return new Rectangle(x, y, yeniW, yeniH);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Döndürme İşlemi İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta3-7.jpg";
 
-            orijinalBmp?.Dispose();
-            using (Bitmap temp = new Bitmap(dosyaYolu))
+            try
             {
-                orijinalBmp = new Bitmap(temp);
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
             }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+            orijinalBmp = new Bitmap(kaynak);
 
             // Varsayılan dönme merkezi resmin tam ortası
             donmeMerkezi = new Point(orijinalBmp.Width / 2, orijinalBmp.Height / 2);
@@ -315,6 +339,17 @@ namespace GoruntuIsleme
 
             lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Varsayılan merkez: ({donmeMerkezi.Value.X}, {donmeMerkezi.Value.Y})";
             picKaynak.Invalidate();
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Döndürme İşlemi İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         private void PicKaynak_MouseDown(object sender, MouseEventArgs e)

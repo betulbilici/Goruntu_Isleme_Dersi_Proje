@@ -2,6 +2,8 @@
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -27,6 +29,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -255,16 +258,46 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Büyütme Karşılaştırması İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            string[] adayDosyalar = { "kucuk_test.png", "hafta3-9.jpg" };
 
-            orijinalBmp?.Dispose();
-            using (Bitmap temp = new Bitmap(dosyaYolu))
+            try
             {
-                orijinalBmp = new Bitmap(temp);
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string[] kaynaklar = asm.GetManifestResourceNames();
+
+                string kaynakAdi = null;
+                foreach (string aday in adayDosyalar)
+                {
+                    kaynakAdi = Array.Find(
+                        kaynaklar,
+                        n => n.EndsWith("." + aday, StringComparison.OrdinalIgnoreCase)
+                          || n.Equals(aday, StringComparison.OrdinalIgnoreCase));
+
+                    if (kaynakAdi != null)
+                        break;
+                }
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
             }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+            orijinalBmp = new Bitmap(kaynak);
 
             picOrijinal.Image?.Dispose();
             picOrijinal.SizeMode = PictureBoxSizeMode.Zoom;
@@ -279,6 +312,17 @@ namespace GoruntuIsleme
             rozetOrijinal.MetinGuncelle($"{orijinalBmp.Width}×{orijinalBmp.Height}");
             lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Katsayı: {surguKatsayi.Value}x";
             btnBuyut_Click(null, null);
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Büyütme Karşılaştırması İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         private void btnBuyut_Click(object sender, EventArgs e)

@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -32,6 +34,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -234,28 +237,48 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
 
-        // Resim Seçme
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Eksen Etrafında Aynalama İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "lena.png";
 
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
             orijinalBmp?.Dispose();
             aynalanmisBmp?.Dispose();
             aynalanmisBmp = null;
 
-            using (Bitmap temp = new Bitmap(dosyaYolu))
+            int hedefW = kaynak.Width;
+            int hedefH = kaynak.Height;
+            if (hedefW > 350 || hedefH > 350)
             {
-                int hedefW = temp.Width;
-                int hedefH = temp.Height;
-                if (hedefW > 350 || hedefH > 350)
-                {
-                    double oran = Math.Min(300.0 / hedefW, 300.0 / hedefH);
-                    hedefW = (int)(hedefW * oran);
-                    hedefH = (int)(hedefH * oran);
-                }
-                orijinalBmp = new Bitmap(temp, hedefW, hedefH);
+                double oran = Math.Min(300.0 / hedefW, 300.0 / hedefH);
+                hedefW = Math.Max(1, (int)(hedefW * oran));
+                hedefH = Math.Max(1, (int)(hedefH * oran));
             }
+            orijinalBmp = new Bitmap(kaynak, hedefW, hedefH);
 
             resimKonum = new Point(60, 60);
             noktaA = null;
@@ -264,6 +287,18 @@ namespace GoruntuIsleme
             rozetTuval.MetinGuncelle("A & B Bekleniyor");
             lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Tuval üzerinde 1. noktaya (A) tıklayınız.";
             picCanvas.Invalidate();
+        }
+
+        // Resim Seçme
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Eksen Etrafında Aynalama İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         // Sıfırlama
