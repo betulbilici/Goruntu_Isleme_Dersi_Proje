@@ -1,6 +1,9 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -20,10 +23,18 @@ namespace GoruntuIsleme
         private Label lblBilgiKart;
         private Label lblAnaliz;
 
+        private struct ShearPiksel
+        {
+            public double X;
+            public double Y;
+            public Color Renk;
+        }
+
         public Hafta3Odev12()
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -136,18 +147,46 @@ namespace GoruntuIsleme
             btnModernSifirla.Click += btnSifirla_Click;
             pnlSag.Controls.Add(btnModernSifirla);
 
-            // Açık Mavi Algoritma Açıklama Kartı
+            // Açık Mavi Algoritma Açıklama Kartı (Kaydırılabilir İçerik)
+            int kartYukseklik = Math.Max(180, pnlSag.ClientSize.Height - 292 - 16);
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
                 konum: new Point(18, 292),
-                boyut: new Size(252, 275),
+                boyut: new Size(252, kartYukseklik),
                 icerikEtiketi: out lblBilgiKart
             );
+            bilgiKarti.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+            bilgiKarti.Padding = new Padding(8);
+
+            if (lblBilgiKart.Parent != null)
+            {
+                lblBilgiKart.Parent.Controls.Remove(lblBilgiKart);
+            }
+
+            Panel pnlKaydirma = new Panel
+            {
+                Dock = DockStyle.Fill,
+                AutoScroll = true,
+                BackColor = Color.Transparent,
+                Padding = new Padding(4, 2, 6, 4)
+            };
+
+            lblBilgiKart.Dock = DockStyle.Top;
+            lblBilgiKart.AutoSize = true;
+            lblBilgiKart.MaximumSize = new Size(216, 0);
+            lblBilgiKart.Font = new Font("Segoe UI", 8.2f);
             lblBilgiKart.Text =
-                "Yöntem Özeti:\n\n" +
-                "a) İleri Haritalama & 3×3 Delik Doldurma:\n" +
-                "Forward mapping sonucu oluşan boş pikseller, dolu 3×3 komşuların RGB ortalaması ile doldurulur.\n\n" +
-                "b) 3-Shear (Yana & Aşağı Eğme):\n" +
-                "α = -tan(θ/2) ve β = sin(θ) katsayılarıyla 3 adımlı kaydırma ters haritalama ile uygulanır.";
+                "ALGORİTMA ÖZETİ:\n\n" +
+                "A) İLERİ HARİTALAMA & 3×3 DELİK DOLDURMA:\n" +
+                "Döndürmede atlanan piksellerde boşluk (alias) oluşur; 30° gibi açılarda eğik kenarlarda boşluklar belirginleşir (Slayt 60). Dolu 3×3 komşuların RGB ortalaması doldurulur.\n\n" +
+                "B) KÖŞE (0,0) 3-SHEAR DÖNÜŞÜMÜ:\n" +
+                "α = -TAN(θ/2), β = SIN(θ)\n" +
+                "1) X1 = X0 + α·Y0\n" +
+                "2) Y2 = Y0 + β·X1\n" +
+                "3) X3 = X1 + α·Y2\n" +
+                "Negatif koordinatlar (-MINX, -MINY) ile kaydırılır.";
+
+            pnlKaydirma.Controls.Add(lblBilgiKart);
+            bilgiKarti.Controls.Add(pnlKaydirma);
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: 3 Karşılaştırma Kartı | Alt: Analiz Şeridi)
@@ -261,16 +300,46 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Alias Giderme ve 3-Shear Döndürme İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            string[] adayDosyalar = { "hafta3-12.jpeg", "hafta3-12.jpg" };
 
-            orijinalBmp?.Dispose();
-            using (Bitmap temp = new Bitmap(dosyaYolu))
+            try
             {
-                orijinalBmp = new Bitmap(temp);
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string[] kaynaklar = asm.GetManifestResourceNames();
+
+                string kaynakAdi = null;
+                foreach (string aday in adayDosyalar)
+                {
+                    kaynakAdi = Array.Find(
+                        kaynaklar,
+                        n => n.EndsWith("." + aday, StringComparison.OrdinalIgnoreCase)
+                          || n.Equals(aday, StringComparison.OrdinalIgnoreCase));
+
+                    if (kaynakAdi != null)
+                        break;
+                }
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
             }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+            orijinalBmp = new Bitmap(kaynak);
 
             picOrijinal.Image?.Dispose();
             picOrijinal.SizeMode = PictureBoxSizeMode.Zoom;
@@ -286,6 +355,17 @@ namespace GoruntuIsleme
             rozetA.MetinGuncelle("Hazır");
             rozetB.MetinGuncelle("Hazır");
             lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Dönme açısını belirleyip 'a' veya 'b' butonuna tıklayınız.";
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Alias Giderme ve 3-Shear Döndürme İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         private void btnSifirla_Click(object sender, EventArgs e)
@@ -341,7 +421,7 @@ namespace GoruntuIsleme
             double cxDst = hedefW / 2.0;
             double cyDst = hedefH / 2.0;
 
-            // 1. İleri Haritalama (Forward Mapping) -> Bazı pikseller atlandığı için boş delikler kalır
+            // 1. İleri Haritalama (Forward Mapping)
             for (int x1 = 0; x1 < w; x1++)
             {
                 for (int y1 = 0; y1 < h; y1++)
@@ -362,7 +442,7 @@ namespace GoruntuIsleme
                 }
             }
 
-            // 2. Alias Boşluklarını Doldurma: Boş kalan noktaların 3x3 komşu ortalamasını alma
+            // 2. Alias Boşluklarını Doldurma: 3x3 komşu ortalaması
             int doldurulanDelikSayisi = 0;
             Bitmap filtrelenmisBmp = new Bitmap(cikisBmp);
             for (int x = 1; x < hedefW - 1; x++)
@@ -407,17 +487,26 @@ namespace GoruntuIsleme
             picA.Image = filtrelenmisBmp;
 
             rozetA.MetinGuncelle($"{aciDerece}° • {doldurulanDelikSayisi} delik");
-            lblBilgiKart.Text =
-                "a) İleri Haritalama & Alias Giderme:\n\n" +
-                $"• Dönme Açısı: {aciDerece}°\n" +
-                $"• Doldurulan Alias Boşluğu: {doldurulanDelikSayisi} px\n\n" +
-                "En İyi Algoritma: Ters Dönüşüm (Inverse Mapping) ve Bilineer İnterpolasyondur.";
-
-            lblAnaliz.Text = $"a) İleri haritalama boşlukları 3×3 komşu ortalamasıyla dolduruldu ({doldurulanDelikSayisi} piksel) • En iyi yöntem: Inverse Mapping + Bilineer İnterpolasyon.";
+            lblAnaliz.Text = $"a) İleri haritalama boşlukları 3×3 komşu ortalamasıyla dolduruldu ({doldurulanDelikSayisi} px) • 30°'de boşluk (Slayt 60) giderildi.";
             this.Cursor = Cursors.Default;
         }
 
-        // b) RESMİN KÖŞESİNDEN YANA VE AŞAĞI KAYDIRARAK (3-SHEAR İLE) DÖNDÜRME
+        private static Bitmap CiftCevir180(Bitmap kaynak)
+        {
+            int w = kaynak.Width;
+            int h = kaynak.Height;
+            Bitmap sonuc = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    sonuc.SetPixel(w - 1 - x, h - 1 - y, kaynak.GetPixel(x, y));
+                }
+            }
+            return sonuc;
+        }
+
+        // b) KÖŞE (0, 0) REFERANSLI 3-SHEAR DÖNÜŞÜMÜ
         private void btnIslemB_Click(object sender, EventArgs e)
         {
             if (orijinalBmp == null)
@@ -426,27 +515,76 @@ namespace GoruntuIsleme
                 return;
             }
 
-            this.Cursor = Cursors.WaitCursor;
-
-            double aciDerece = surguAci.Value;
-            if (Math.Abs(aciDerece % 180) == 90)
+            double hamAci = surguAci.Value;
+            if (Math.Abs(Math.Abs(hamAci) - 90.0) < 0.001)
             {
-                MessageBox.Show("Kaydırma yöntemi 90 derece için uygun değildir. Lütfen 15, 30, 45 gibi bir açı giriniz.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                this.Cursor = Cursors.Default;
+                MessageBox.Show("3-Shear yöntemi ±90° için tanımsızdır (tan(±45°)/sin). Lütfen -180..+180 aralığında 90° dışında bir açı seçiniz.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
 
+            this.Cursor = Cursors.WaitCursor;
+
+            bool ekstra180 = false;
+            double aciDerece = hamAci;
+            if (aciDerece > 90.0)
+            {
+                aciDerece -= 180.0;
+                ekstra180 = true;
+            }
+            else if (aciDerece < -90.0)
+            {
+                aciDerece += 180.0;
+                ekstra180 = true;
+            }
+
+            Bitmap girisBmp = ekstra180 ? CiftCevir180(orijinalBmp) : new Bitmap(orijinalBmp);
+
             double radyan = aciDerece * Math.PI / 180.0;
-            int w = orijinalBmp.Width;
-            int h = orijinalBmp.Height;
+            double alpha = -Math.Tan(radyan / 2.0); // X1 = X0 + alpha * Y0
+            double beta = Math.Sin(radyan);         // Y2 = Y0 + beta * X1
 
-            // 1. Yana ve aşağı eğme katsayıları
-            double alpha = -Math.Tan(radyan / 2.0); // Yana kaydırma
-            double beta = Math.Sin(radyan);         // Aşağı kaydırma
+            int w = girisBmp.Width;
+            int h = girisBmp.Height;
 
-            // 2. Resmin dışına çıkan kısımların kaybolmaması için nihai tuval boyutları
-            int hedefW = (int)Math.Ceiling(Math.Abs(w * Math.Cos(radyan)) + Math.Abs(h * Math.Sin(radyan))) + 4;
-            int hedefH = (int)Math.Ceiling(Math.Abs(w * Math.Sin(radyan)) + Math.Abs(h * Math.Cos(radyan))) + 4;
+            // Adım 1: X-shear (köşe 0,0 referanslı)
+            var adim1 = new List<ShearPiksel>(w * h);
+            double minX = double.MaxValue, maxX = double.MinValue;
+            double minY = double.MaxValue, maxY = double.MinValue;
+
+            for (int y0 = 0; y0 < h; y0++)
+            {
+                for (int x0 = 0; x0 < w; x0++)
+                {
+                    double x1 = x0 + alpha * y0;
+                    double y1 = y0;
+                    adim1.Add(new ShearPiksel { X = x1, Y = y1, Renk = girisBmp.GetPixel(x0, y0) });
+                }
+            }
+
+            // Adım 2: Y-shear
+            var adim2 = new List<ShearPiksel>(adim1.Count);
+            for (int i = 0; i < adim1.Count; i++)
+            {
+                ShearPiksel p = adim1[i];
+                double y2 = p.Y + beta * p.X;
+                adim2.Add(new ShearPiksel { X = p.X, Y = y2, Renk = p.Renk });
+            }
+
+            // Adım 3: X-shear
+            var adim3 = new List<ShearPiksel>(adim2.Count);
+            for (int i = 0; i < adim2.Count; i++)
+            {
+                ShearPiksel p = adim2[i];
+                double x3 = p.X + alpha * p.Y;
+                if (x3 < minX) minX = x3;
+                if (x3 > maxX) maxX = x3;
+                if (p.Y < minY) minY = p.Y;
+                if (p.Y > maxY) maxY = p.Y;
+                adim3.Add(new ShearPiksel { X = x3, Y = p.Y, Renk = p.Renk });
+            }
+
+            int hedefW = Math.Max(1, (int)Math.Ceiling(maxX - minX) + 2);
+            int hedefH = Math.Max(1, (int)Math.Ceiling(maxY - minY) + 2);
 
             Bitmap cikisBmp = new Bitmap(hedefW, hedefH, PixelFormat.Format24bppRgb);
             using (Graphics g = Graphics.FromImage(cikisBmp))
@@ -454,47 +592,31 @@ namespace GoruntuIsleme
                 g.Clear(Color.FromArgb(240, 240, 240));
             }
 
-            double cxDst = hedefW / 2.0;
-            double cyDst = hedefH / 2.0;
-            double cxSrc = w / 2.0;
-            double cySrc = h / 2.0;
+            double ofsetX = -minX;
+            double ofsetY = -minY;
 
-            // 3. Yana ve aşağı kaydırmanın ters adımları
-            for (int yd = 0; yd < hedefH; yd++)
+            for (int i = 0; i < adim3.Count; i++)
             {
-                double yRel = yd - cyDst;
-                for (int xd = 0; xd < hedefW; xd++)
+                ShearPiksel p = adim3[i];
+                int xd = (int)Math.Round(p.X + ofsetX);
+                int yd = (int)Math.Round(p.Y + ofsetY);
+                if (xd >= 0 && xd < hedefW && yd >= 0 && yd < hedefH)
                 {
-                    double xRel = xd - cxDst;
-
-                    double x2 = xRel - alpha * yRel;
-                    double y1 = yRel - beta * x2;
-                    double x0 = x2 - alpha * y1;
-
-                    int xs = (int)Math.Round(x0 + cxSrc);
-                    int ys = (int)Math.Round(y1 + cySrc);
-
-                    if (xs >= 0 && xs < w && ys >= 0 && ys < h)
-                    {
-                        cikisBmp.SetPixel(xd, yd, orijinalBmp.GetPixel(xs, ys));
-                    }
+                    cikisBmp.SetPixel(xd, yd, p.Renk);
                 }
+            }
+
+            if (ekstra180)
+            {
+                girisBmp.Dispose();
             }
 
             picB.Image?.Dispose();
             picB.SizeMode = PictureBoxSizeMode.Zoom;
             picB.Image = cikisBmp;
 
-            rozetB.MetinGuncelle($"{aciDerece}° • 3-Shear");
-            lblBilgiKart.Text =
-                "b) 3-Shear (Yana & Aşağı Eğme):\n\n" +
-                $"• Dönme Açısı: {aciDerece}°\n" +
-                $"• α = -tan(θ/2) = {alpha:F3}\n" +
-                $"• β = sin(θ) = {beta:F3}\n" +
-                $"• Hedef Tuval: {hedefW} × {hedefH} px\n\n" +
-                "Taşmayı önlemek için sınır açılarıyla tuval boyutu hesaplanıp ofsetle merkezlendi.";
-
-            lblAnaliz.Text = $"b) 3-Shear formülleriyle döndürüldü (θ={aciDerece}°, α={alpha:F3}, β={beta:F3}) • Taşma ofset ile önlendi.";
+            rozetB.MetinGuncelle(ekstra180 ? $"{hamAci}° (180°+{aciDerece}°)" : $"{hamAci}° • 3-Shear");
+            lblAnaliz.Text = $"b) Köşe (0,0) 3-Shear tamamlandı (θ={hamAci}°, α={alpha:F3}, β={beta:F3}) • Ofset: ({ofsetX:F1}, {ofsetY:F1}) • Boyut: {hedefW}×{hedefH} px.";
             this.Cursor = Cursors.Default;
         }
 

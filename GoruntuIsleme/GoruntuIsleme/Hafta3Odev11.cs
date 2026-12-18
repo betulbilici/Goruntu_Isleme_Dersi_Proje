@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -24,6 +26,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -108,10 +111,11 @@ namespace GoruntuIsleme
             );
             lblKatsayiKart.Text =
                 "Yöntem & Matris Bilgisi:\n\n" +
-                "• Trigonometrik açı (sin/cos) yerine yatay ve dikey 50 px kaydırma katsayıları kullanılır.\n\n" +
-                "• Shx = ± 50 / (H / 2)\n" +
-                "• Shy = ∓ 50 / (W / 2)\n\n" +
-                "• Ters Matris (Inverse Mapping) determinantı det = 1 - Shx·Shy ile boş piksel oluşmadan dönüşüm tamamlanır.";
+                "• Trigonometrik açı (sin/cos) yerine ardışık yatay ve dikey 50 px kaydırma uygulanır.\n\n" +
+                "• Eğim = 50.0 / (Max(W, H) / 2.0)\n" +
+                "• 1. Adım: X kaydırma (ara bitmap)\n" +
+                "• 2. Adım: Y kaydırma (det = 1)\n\n" +
+                "• Ekran koordinatlarında CW için üst sağa (+50), sağ aşağı (+50) kaydırılır.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: Orijinal & Kaydırılmış Kartları | Alt: Analiz Şeridi)
@@ -222,19 +226,40 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kaydırma (Shear) ile Döndürme İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta3-11.jpg";
 
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
             orijinalBmp?.Dispose();
             islenmisBmp?.Dispose();
             islenmisBmp = null;
 
-            using (Bitmap temp = new Bitmap(dosyaYolu))
-            {
-                orijinalBmp = new Bitmap(temp);
-            }
+            orijinalBmp = new Bitmap(kaynak);
 
             if (picOrijinal != null)
             {
@@ -255,6 +280,17 @@ namespace GoruntuIsleme
             lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Saat yönünde veya tersinde 50 px kaydırma seçiniz.";
         }
 
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kaydırma (Shear) ile Döndürme İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
+        }
+
         private void btnSifirla_Click(object sender, EventArgs e)
         {
             if (orijinalBmp == null) return;
@@ -269,7 +305,28 @@ namespace GoruntuIsleme
             lblAnaliz.Text = "Resim orijinal konumuna sıfırlandı.";
         }
 
-        // Açı olmadan kaydırma yöntemiyle döndürme (Shear Mapping)
+        private static byte[] BitmapToRgbBuffer(Bitmap bmp, out int stride)
+        {
+            int w = bmp.Width;
+            int h = bmp.Height;
+            BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            stride = Math.Abs(data.Stride);
+            byte[] buf = new byte[stride * h];
+            Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+            bmp.UnlockBits(data);
+            return buf;
+        }
+
+        private static Bitmap RgbBufferToBitmap(byte[] buf, int w, int h, int stride)
+        {
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+            bmp.UnlockBits(data);
+            return bmp;
+        }
+
+        // Ardışık Shear (X -> Ara Bitmap -> Y, det = 1)
         private void KaydirmaUygula(bool saatYonu)
         {
             if (orijinalBmp == null)
@@ -283,87 +340,93 @@ namespace GoruntuIsleme
             int w = orijinalBmp.Width;
             int h = orijinalBmp.Height;
 
-            // Kayma sonrası taşmaları kapsamak için tuval boyutları
+            // Ekran koordinatlarında Y aşağı arttığı için CW: üst kenar sağa (+50), sağ kenar aşağı (+50)
+            double yon = saatYonu ? 1.0 : -1.0;
+            double egim = KAYDIRMA_PIKSEL / (Math.Max(w, h) / 2.0);
+            double shx = yon * egim;   // Yatay kayma (üst sağa, alt sola)
+            double shy = yon * egim;   // Dikey kayma (sağ aşağı, sol yukarı)
+
             int pad = KAYDIRMA_PIKSEL * 2;
-            int hedefW = w + pad;
+            int araW = w + pad;
+            int araH = h;
+
+            int hedefW = araW;
             int hedefH = h + pad;
 
-            // 1. Kaynak resmi 24-bit RGB olarak belleğe kilitleme
             Bitmap kaynak24 = new Bitmap(w, h, PixelFormat.Format24bppRgb);
             using (Graphics g = Graphics.FromImage(kaynak24))
             {
                 g.DrawImage(orijinalBmp, 0, 0, w, h);
             }
 
-            BitmapData srcData = kaynak24.LockBits(
-                new Rectangle(0, 0, w, h),
-                ImageLockMode.ReadOnly,
-                PixelFormat.Format24bppRgb);
+            byte[] srcBuf = BitmapToRgbBuffer(kaynak24, out int srcStride);
+            kaynak24.Dispose();
 
-            int srcStride = srcData.Stride;
-            byte[] srcBuffer = new byte[Math.Abs(srcStride) * h];
-            Marshal.Copy(srcData.Scan0, srcBuffer, 0, srcBuffer.Length);
-            kaynak24.UnlockBits(srcData);
+            // 1. ADIM: X yönünde kaydırma -> ara bitmap
+            int araStride = ((araW * 3 + 3) / 4) * 4;
+            byte[] araBuf = new byte[araStride * araH];
+            for (int i = 0; i < araBuf.Length; i++) araBuf[i] = 255;
 
-            // 2. Hedef bellek alanı
-            islenmisBmp?.Dispose();
-            islenmisBmp = new Bitmap(hedefW, hedefH, PixelFormat.Format24bppRgb);
+            double cxSrc = w / 2.0;
+            double cySrc = h / 2.0;
+            double cxAra = araW / 2.0;
 
-            BitmapData dstData = islenmisBmp.LockBits(
-                new Rectangle(0, 0, hedefW, hedefH),
-                ImageLockMode.WriteOnly,
-                PixelFormat.Format24bppRgb);
-
-            int dstStride = dstData.Stride;
-            byte[] dstBuffer = new byte[Math.Abs(dstStride) * hedefH];
-
-            // Beyaz arka plan doldurma
-            for (int i = 0; i < dstBuffer.Length; i++) dstBuffer[i] = 255;
-
-            // Kaydırma katsayıları: Saat yönünde veya tersinde yön değişimi
-            float sign = saatYonu ? 1.0f : -1.0f;
-            float shx = sign * ((float)KAYDIRMA_PIKSEL / (h / 2f));
-            float shy = -sign * ((float)KAYDIRMA_PIKSEL / (w / 2f));
-
-            float cxSrc = w / 2f;
-            float cySrc = h / 2f;
-            float cxDst = hedefW / 2f;
-            float cyDst = hedefH / 2f;
-
-            // Ters dönüşüm determinantı: [1 shx; shy 1] matrisinin tersi
-            float det = 1.0f - (shx * shy);
-
-            // 3. Paralel ters haritalama (Inverse Mapping)
-            Parallel.For(0, hedefH, yd =>
+            Parallel.For(0, araH, y =>
             {
-                int rowIdx = yd * dstStride;
-                float yPrime = yd - cyDst;
+                double dy = y - cySrc;
+                int rowDst = y * araStride;
 
-                for (int xd = 0; xd < hedefW; xd++)
+                for (int x = 0; x < araW; x++)
                 {
-                    float xPrime = xd - cxDst;
-
-                    float xs = cxSrc + ((xPrime - shx * yPrime) / det);
-                    float ys = cySrc + ((-shy * xPrime + yPrime) / det);
-
-                    int srcX = (int)Math.Round(xs);
-                    int srcY = (int)Math.Round(ys);
+                    double dx = x - cxAra;
+                    // Ters X-shear: x' = x + shx * y  =>  x = x' - shx * y
+                    int srcX = (int)Math.Round(cxSrc + (dx - shx * dy));
+                    int srcY = y;
 
                     if (srcX >= 0 && srcX < w && srcY >= 0 && srcY < h)
                     {
-                        int sIdx = (srcY * srcStride) + (srcX * 3);
-                        int dIdx = rowIdx + (xd * 3);
-
-                        dstBuffer[dIdx] = srcBuffer[sIdx];
-                        dstBuffer[dIdx + 1] = srcBuffer[sIdx + 1];
-                        dstBuffer[dIdx + 2] = srcBuffer[sIdx + 2];
+                        int sIdx = srcY * srcStride + srcX * 3;
+                        int dIdx = rowDst + x * 3;
+                        araBuf[dIdx] = srcBuf[sIdx];
+                        araBuf[dIdx + 1] = srcBuf[sIdx + 1];
+                        araBuf[dIdx + 2] = srcBuf[sIdx + 2];
                     }
                 }
             });
 
-            Marshal.Copy(dstBuffer, 0, dstData.Scan0, dstBuffer.Length);
-            islenmisBmp.UnlockBits(dstData);
-            kaynak24.Dispose();
+            // 2. ADIM: Ara bitmap üzerinde Y yönünde kaydırma -> nihai bitmap (det = 1)
+            int dstStride = ((hedefW * 3 + 3) / 4) * 4;
+            byte[] dstBuf = new byte[dstStride * hedefH];
+            for (int i = 0; i < dstBuf.Length; i++) dstBuf[i] = 255;
+
+            double cyAra = araH / 2.0;
+            double cyDst = hedefH / 2.0;
+
+            Parallel.For(0, hedefH, y =>
+            {
+                double dy = y - cyDst;
+                int rowDst = y * dstStride;
+
+                for (int x = 0; x < hedefW; x++)
+                {
+                    double dx = x - cxAra;
+                    // Ters Y-shear: y' = y + shy * x  =>  y = y' - shy * x
+                    int srcX = x;
+                    int srcY = (int)Math.Round(cyAra + (dy - shy * dx));
+
+                    if (srcX >= 0 && srcX < araW && srcY >= 0 && srcY < araH)
+                    {
+                        int sIdx = srcY * araStride + srcX * 3;
+                        int dIdx = rowDst + x * 3;
+                        dstBuf[dIdx] = araBuf[sIdx];
+                        dstBuf[dIdx + 1] = araBuf[sIdx + 1];
+                        dstBuf[dIdx + 2] = araBuf[sIdx + 2];
+                    }
+                }
+            });
+
+            islenmisBmp?.Dispose();
+            islenmisBmp = RgbBufferToBitmap(dstBuf, hedefW, hedefH, dstStride);
 
             if (picKaydirilmis != null)
             {
@@ -376,15 +439,15 @@ namespace GoruntuIsleme
             rozetKaydirilmis.MetinGuncelle(saatYonu ? "CW • 50 px" : "CCW • 50 px");
 
             lblKatsayiKart.Text =
-                "Hesaplanan Shear Değerleri:\n\n" +
+                "Hesaplanan Ardışık Shear Değerleri:\n\n" +
                 $"• Yön: {yonMetni}\n" +
                 $"• Kaydırma Miktarı: {KAYDIRMA_PIKSEL} px\n" +
-                $"• Yatay Katsayı (Shx): {shx:F3}\n" +
-                $"• Dikey Katsayı (Shy): {shy:F3}\n" +
-                $"• Determinant (det): {det:F4}\n" +
+                $"• Eğim (tan): {egim:F4}\n" +
+                $"• Shx / Shy: {shx:F4} / {shy:F4}\n" +
+                "• Determinant (det): 1.0000\n" +
                 $"• Çıktı Tuvali: {hedefW} × {hedefH} px";
 
-            lblAnaliz.Text = $"Yön: {yonMetni} • Kaydırma: {KAYDIRMA_PIKSEL} px • ShX = {shx:F3}, ShY = {shy:F3} (Açı kullanılmadan döndürüldü)";
+            lblAnaliz.Text = $"Yön: {yonMetni} • Ardışık Shear (X → Y, det=1) • Eğim = {egim:F4} • Çıktı: {hedefW}×{hedefH} px";
             this.Cursor = Cursors.Default;
         }
 

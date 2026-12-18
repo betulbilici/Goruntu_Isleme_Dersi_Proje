@@ -2,6 +2,8 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -27,6 +29,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -227,20 +230,41 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kırpma İşlemi İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta3-13.jpg";
 
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
             orijinalBmp?.Dispose();
             kirpilanBmp?.Dispose();
             kirpilanBmp = null;
             secimDikdortgeni = Rectangle.Empty;
 
-            using (Bitmap temp = new Bitmap(dosyaYolu))
-            {
-                orijinalBmp = new Bitmap(temp);
-            }
+            orijinalBmp = new Bitmap(kaynak);
 
             if (picOrijinal != null)
             {
@@ -264,7 +288,18 @@ namespace GoruntuIsleme
                 "Sol kaynak görüntü üzerinde farenin sol tuşuna basılı tutup sürükleyerek kırpmak istediğiniz alanı belirleyin.";
 
             lblAnaliz.Text = $"Resim yüklendi: {orijinalBmp.Width}×{orijinalBmp.Height} px • Fare sol tuşuna basılı tutarak kırpma alanını seçiniz.";
-            picOrijinal.Invalidate();
+            picOrijinal?.Invalidate();
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kırpma İşlemi İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         private void btnSifirla_Click(object sender, EventArgs e)

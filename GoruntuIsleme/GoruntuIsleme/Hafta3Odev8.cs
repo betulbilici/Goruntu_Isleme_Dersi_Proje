@@ -1,6 +1,10 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
@@ -10,6 +14,7 @@ namespace GoruntuIsleme
     public partial class Hafta3Odev8 : Form
     {
         private Bitmap orijinalBmp = null;
+        private Bitmap olceklenmisBmp = null;
         private RectangleF resimRect; // Ölçeklenen resmin dinamik sınırları
         private bool olceklemeModuAktif = false;
         private const int TUTAMAC_BOYUT = 8; // Siyah küçük tutamaç kutucukları
@@ -24,6 +29,7 @@ namespace GoruntuIsleme
         private TutamacTipi aktifTutamac = TutamacTipi.Yok;
         private PointF sonFareKonumu;
         private float orijinalOran = 1.0f;
+        private float aktifSuruklemeOrani = 1.0f;
 
         private ModernHapRozet rozetTuval;
         private ModernHapButon btnModernOlcekleModu;
@@ -34,6 +40,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -113,11 +120,11 @@ namespace GoruntuIsleme
             lblBoyutKart.Text =
                 "Tutamaç Kuralları:\n\n" +
                 "• 4 Köşe Tutamacı:\n" +
-                "En/boy oranını (Aspect Ratio) sabit tutarak orantılı büyütme veya küçültme yapar.\n\n" +
+                "Sürükleme başlangıcındaki güncel en/boy oranını koruyarak ölçekler.\n\n" +
                 "• 4 Kenar Orta Tutamacı:\n" +
                 "Yalnızca yatay veya dikey yönde orantısız esnetme/basma uygular.\n\n" +
-                "• Merkez Noktası:\n" +
-                "Görüntünün geometrik ağırlık merkezini gösterir.";
+                "• Ters Haritalama:\n" +
+                "Tutamaç bırakıldığında manuel piksel ölçekleme ile yeni bitmap üretilir.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: Çalışma Tuvali | Alt: Analiz Şeridi)
@@ -206,23 +213,44 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
 
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Tutamaçlarla Ölçekleme İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta3-8.jpg";
 
-            orijinalBmp?.Dispose();
-            using (Bitmap temp = new Bitmap(dosyaYolu))
+            try
             {
-                orijinalBmp = new Bitmap(temp);
-            }
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
 
-            orijinalOran = (float)orijinalBmp.Width / orijinalBmp.Height;
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap temp = new Bitmap(stream))
+                {
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Bitmap kaynak)
+        {
+            orijinalBmp?.Dispose();
+            orijinalBmp = new Bitmap(kaynak);
+
+            orijinalOran = (float)orijinalBmp.Width / Math.Max(1, orijinalBmp.Height);
 
             float tuvalW = Math.Max(200, picCanvas.ClientSize.Width);
             float tuvalH = Math.Max(200, picCanvas.ClientSize.Height);
             float baslangicW = Math.Min(orijinalBmp.Width, tuvalW * 0.65f);
-            float baslangicH = baslangicW / orijinalOran;
+            float baslangicH = baslangicW / Math.Max(0.01f, orijinalOran);
             if (baslangicH > tuvalH * 0.75f)
             {
                 baslangicH = tuvalH * 0.75f;
@@ -230,11 +258,22 @@ namespace GoruntuIsleme
             }
 
             resimRect = new RectangleF(24, 24, baslangicW, baslangicH);
+            aktifSuruklemeOrani = orijinalOran;
             olceklemeModuAktif = true;
             btnModernOlcekleModu.Text = "🔍 Ölçekleme Modu: Açık";
 
-            GuncelleBilgi();
-            picCanvas.Invalidate();
+            ManuelOlcekleVeGuncelle();
+        }
+
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Tutamaçlarla Ölçekleme İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            using (Bitmap temp = new Bitmap(dosyaYolu))
+            {
+                GoruntuyuHazirla(temp);
+            }
         }
 
         private void btnOlcekleModu_Click(object sender, EventArgs e)
@@ -251,7 +290,7 @@ namespace GoruntuIsleme
             float tuvalW = Math.Max(200, picCanvas.ClientSize.Width);
             float tuvalH = Math.Max(200, picCanvas.ClientSize.Height);
             float baslangicW = Math.Min(orijinalBmp.Width, tuvalW * 0.65f);
-            float baslangicH = baslangicW / orijinalOran;
+            float baslangicH = baslangicW / Math.Max(0.01f, orijinalOran);
             if (baslangicH > tuvalH * 0.75f)
             {
                 baslangicH = tuvalH * 0.75f;
@@ -259,6 +298,80 @@ namespace GoruntuIsleme
             }
 
             resimRect = new RectangleF(24, 24, baslangicW, baslangicH);
+            aktifSuruklemeOrani = orijinalOran;
+            ManuelOlcekleVeGuncelle();
+        }
+
+        // Ters haritalama ile manuel piksel ölçekleme (wEski -> wYeni, hEski -> hYeni)
+        private Bitmap ManuelOlcekleTersHaritalama(Bitmap kaynak, int wYeni, int hYeni)
+        {
+            int wEski = kaynak.Width;
+            int hEski = kaynak.Height;
+            wYeni = Math.Max(1, wYeni);
+            hYeni = Math.Max(1, hYeni);
+
+            Bitmap hedef = new Bitmap(wYeni, hYeni, PixelFormat.Format32bppArgb);
+
+            BitmapData srcData = kaynak.LockBits(new Rectangle(0, 0, wEski, hEski), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            BitmapData dstData = hedef.LockBits(new Rectangle(0, 0, wYeni, hYeni), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+
+            try
+            {
+                int srcStride = Math.Abs(srcData.Stride);
+                int dstStride = Math.Abs(dstData.Stride);
+
+                byte[] srcBuf = new byte[srcStride * hEski];
+                byte[] dstBuf = new byte[dstStride * hYeni];
+
+                Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                double oranX = wEski / (double)wYeni;
+                double oranY = hEski / (double)hYeni;
+
+                for (int y = 0; y < hYeni; y++)
+                {
+                    int srcY = (int)(y * oranY);
+                    if (srcY >= hEski) srcY = hEski - 1;
+                    int srcRow = srcY * srcStride;
+                    int dstRow = y * dstStride;
+
+                    for (int x = 0; x < wYeni; x++)
+                    {
+                        int srcX = (int)(x * oranX);
+                        if (srcX >= wEski) srcX = wEski - 1;
+
+                        int sp = srcRow + srcX * 4;
+                        int dp = dstRow + x * 4;
+
+                        dstBuf[dp] = srcBuf[sp];
+                        dstBuf[dp + 1] = srcBuf[sp + 1];
+                        dstBuf[dp + 2] = srcBuf[sp + 2];
+                        dstBuf[dp + 3] = srcBuf[sp + 3];
+                    }
+                }
+
+                Marshal.Copy(dstBuf, 0, dstData.Scan0, dstBuf.Length);
+            }
+            finally
+            {
+                kaynak.UnlockBits(srcData);
+                hedef.UnlockBits(dstData);
+            }
+
+            return hedef;
+        }
+
+        private void ManuelOlcekleVeGuncelle()
+        {
+            if (orijinalBmp == null) return;
+
+            int wYeni = Math.Clamp((int)Math.Round(resimRect.Width), 30, 1400);
+            int hYeni = Math.Clamp((int)Math.Round(resimRect.Height), 30, 1400);
+
+            Bitmap yeniBmp = ManuelOlcekleTersHaritalama(orijinalBmp, wYeni, hYeni);
+            olceklenmisBmp?.Dispose();
+            olceklenmisBmp = yeniBmp;
+
             GuncelleBilgi();
             picCanvas.Invalidate();
         }
@@ -308,7 +421,11 @@ namespace GoruntuIsleme
             if (e.Button != MouseButtons.Left || !olceklemeModuAktif || orijinalBmp == null) return;
 
             aktifTutamac = FareHangiTutamaçta(e.Location);
-            sonFareKonumu = e.Location;
+            if (aktifTutamac != TutamacTipi.Yok)
+            {
+                sonFareKonumu = e.Location;
+                aktifSuruklemeOrani = resimRect.Width / Math.Max(1f, resimRect.Height);
+            }
         }
 
         private void PicCanvas_MouseMove(object sender, MouseEventArgs e)
@@ -354,30 +471,31 @@ namespace GoruntuIsleme
             float yeniY = resimRect.Y;
             float yeniW = resimRect.Width;
             float yeniH = resimRect.Height;
+            float oran = Math.Max(0.05f, aktifSuruklemeOrani);
 
             switch (aktifTutamac)
             {
-                // KÖŞE TUTAMAÇLARI: Orantılı (Aspect Ratio Sabit) Ölçekleme
+                // KÖŞE TUTAMAÇLARI: Sürükleme başlangıcındaki güncel oran korunur
                 case TutamacTipi.SagAlt:
                     yeniW = Math.Max(30, resimRect.Width + dx);
-                    yeniH = yeniW / orijinalOran;
+                    yeniH = yeniW / oran;
                     break;
 
                 case TutamacTipi.SagUst:
                     yeniW = Math.Max(30, resimRect.Width + dx);
-                    yeniH = yeniW / orijinalOran;
+                    yeniH = yeniW / oran;
                     yeniY = resimRect.Bottom - yeniH;
                     break;
 
                 case TutamacTipi.SolAlt:
                     yeniW = Math.Max(30, resimRect.Width - dx);
-                    yeniH = yeniW / orijinalOran;
+                    yeniH = yeniW / oran;
                     yeniX = resimRect.Right - yeniW;
                     break;
 
                 case TutamacTipi.SolUst:
                     yeniW = Math.Max(30, resimRect.Width - dx);
-                    yeniH = yeniW / orijinalOran;
+                    yeniH = yeniW / oran;
                     yeniX = resimRect.Right - yeniW;
                     yeniY = resimRect.Bottom - yeniH;
                     break;
@@ -411,15 +529,19 @@ namespace GoruntuIsleme
 
         private void PicCanvas_MouseUp(object sender, MouseEventArgs e)
         {
-            aktifTutamac = TutamacTipi.Yok;
+            if (aktifTutamac != TutamacTipi.Yok)
+            {
+                aktifTutamac = TutamacTipi.Yok;
+                ManuelOlcekleVeGuncelle();
+            }
             picCanvas.Cursor = Cursors.Default;
         }
 
         private void PicCanvas_Paint(object sender, PaintEventArgs e)
         {
             Graphics g = e.Graphics;
-            g.InterpolationMode = InterpolationMode.HighQualityBilinear;
-            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.InterpolationMode = InterpolationMode.NearestNeighbor;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
 
             // Arka plan dama deseni
             using (HatchBrush damaFirca = new HatchBrush(HatchStyle.LargeCheckerBoard, Color.FromArgb(226, 232, 240), Color.White))
@@ -427,9 +549,11 @@ namespace GoruntuIsleme
                 g.FillRectangle(damaFirca, picCanvas.ClientRectangle);
             }
 
-            if (orijinalBmp != null)
+            Bitmap cizilecek = olceklenmisBmp ?? orijinalBmp;
+            if (cizilecek != null)
             {
-                g.DrawImage(orijinalBmp, resimRect);
+                // Manuel ters haritalama ile üretilmiş bitmap 1:1 (hazır ölçekleme yapılmadan) çizilir
+                g.DrawImageUnscaled(cizilecek, (int)Math.Round(resimRect.X), (int)Math.Round(resimRect.Y));
 
                 if (olceklemeModuAktif)
                 {
@@ -461,7 +585,7 @@ namespace GoruntuIsleme
         {
             if (orijinalBmp == null) return;
 
-            float anlikOran = resimRect.Width / resimRect.Height;
+            float anlikOran = resimRect.Width / Math.Max(1f, resimRect.Height);
             bool orantiKorundu = Math.Abs(anlikOran - orijinalOran) < 0.03f;
             string durumMetni = orantiKorundu ? "En/Boy Orantısı Korundu" : "Orantısız Esnetildi";
 
@@ -474,7 +598,7 @@ namespace GoruntuIsleme
                 $"• Orijinal Oran: {orijinalOran:F2}\n" +
                 $"• Güncel Oran: {anlikOran:F2}\n" +
                 $"• Durum: {durumMetni}\n\n" +
-                "Köşe tutamaçları oranı korur, kenar orta tutamaçları tek yönde esnetir.";
+                "Tutamaç bırakıldığında ters haritalama ile manuel ölçekleme uygulanır.";
 
             lblAnaliz.Text = $"Orijinal: {orijinalBmp.Width}×{orijinalBmp.Height} px → Mevcut: {Math.Round(resimRect.Width)}×{Math.Round(resimRect.Height)} px • {durumMetni}";
         }
@@ -482,6 +606,7 @@ namespace GoruntuIsleme
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
             orijinalBmp?.Dispose();
+            olceklenmisBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }
