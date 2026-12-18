@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -26,6 +28,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -303,21 +306,46 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, 0, satir);
         }
 
-        // 1. AŞAMA: Sadece Resim Seçer ve Ekranı Temizler
-        private void btnResimSec_Click(object sender, EventArgs e)
+        private void VarsayilanGoruntuyuYukle()
         {
-            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Histogram Analizi İçin Resim Seçiniz");
-            if (string.IsNullOrEmpty(dosyaYolu)) return;
+            const string hedefDosya = "hafta2-2.jpg";
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
             {
-                MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
 
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    orijinalMat?.Dispose();
+                    orijinalMat = new Mat();
+                    if (yuklenen.Channels() == 1)
+                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        yuklenen.CopyTo(orijinalMat);
+
+                    GoruntuyuEkranaYerlestir();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuEkranaYerlestir()
+        {
             histogramlarHazir = false;
             picResim.Image?.Dispose();
             picResim.Image = BitmapConverter.ToBitmap(orijinalMat);
@@ -333,6 +361,24 @@ namespace GoruntuIsleme
 
             txtYorum.Text = "Resim yüklendi. Kanalların histogramlarını çizdirmek için '2. Kanalları Analiz Et' butonuna tıklayınız.";
             lblAnaliz.Text = $"Görsel yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Histogram çizimi bekleniyor.";
+        }
+
+        // 1. AŞAMA: Sadece Resim Seçer ve Ekranı Temizler
+        private void btnResimSec_Click(object sender, EventArgs e)
+        {
+            string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Histogram Analizi İçin Resim Seçiniz");
+            if (string.IsNullOrEmpty(dosyaYolu)) return;
+
+            orijinalMat?.Dispose();
+            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
+
+            if (orijinalMat.Empty())
+            {
+                MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            GoruntuyuEkranaYerlestir();
         }
 
         // 2. AŞAMA: Butona Basılınca Histogramları Hesaplar ve Çizer

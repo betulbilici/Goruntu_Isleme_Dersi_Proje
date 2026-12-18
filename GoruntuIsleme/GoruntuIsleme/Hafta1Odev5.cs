@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -16,6 +18,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -123,10 +126,10 @@ namespace GoruntuIsleme
             lblBilgi.Text =
                 "RGB Kanal Ayrıştırma:\n\n" +
                 "• Doğal (RGB): Orijinal görüntü\n" +
-                "• Kırmızı (R00): (R, 0, 0)\n" +
+                "• Kırmızı (R00): (0, 0, R)\n" +
                 "• Yeşil (0G0): (0, G, 0)\n" +
-                "• Mavi (00B): (0, 0, B)\n\n" +
-                "Diğer iki renk kanalına sıfır matrisi (Mat.Zeros) atanarak yalnızca ilgili bandın renk katkısı izole edilir.";
+                "• Mavi (00B): (B, 0, 0)\n\n" +
+                "Her piksel için Vec3b döngüsüyle diğer iki kanal 0 atanarak ilgili bandın katkısı izole edilir.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Designer'daki 4 PictureBox'ı Modern Kartlara Taşıma)
@@ -236,6 +239,95 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                const string hedefDosya = "hafta1-5.jpg";
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat orijinal = BitmapConverter.ToMat(bmp))
+                {
+                    if (orijinal.Empty())
+                        return;
+
+                    KanallariAyirVeGoster(orijinal);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void KanallariAyirVeGoster(Mat orijinal)
+        {
+            Mat bgrKaynak = orijinal;
+            Mat geciciGri = null;
+
+            try
+            {
+                if (orijinal.Channels() == 1)
+                {
+                    geciciGri = new Mat();
+                    Cv2.CvtColor(orijinal, geciciGri, ColorConversionCodes.GRAY2BGR);
+                    bgrKaynak = geciciGri;
+                }
+
+                int yukseklik = bgrKaynak.Rows;
+                int genislik = bgrKaynak.Cols;
+
+                picOrijinal.Image?.Dispose();
+                picOrijinal.Image = BitmapConverter.ToBitmap(bgrKaynak);
+
+                using (Mat kirmiziMat = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                using (Mat yesilMat = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                using (Mat maviMat = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                {
+                    for (int y = 0; y < yukseklik; y++)
+                    {
+                        for (int x = 0; x < genislik; x++)
+                        {
+                            Vec3b p = bgrKaynak.At<Vec3b>(y, x);
+                            byte b = p.Item0;
+                            byte g = p.Item1;
+                            byte r = p.Item2;
+
+                            // BGR sırası: R00 -> (0, 0, R), 0G0 -> (0, G, 0), 00B -> (B, 0, 0)
+                            kirmiziMat.Set(y, x, new Vec3b(0, 0, r));
+                            yesilMat.Set(y, x, new Vec3b(0, g, 0));
+                            maviMat.Set(y, x, new Vec3b(b, 0, 0));
+                        }
+                    }
+
+                    picKirmizi.Image?.Dispose();
+                    picKirmizi.Image = BitmapConverter.ToBitmap(kirmiziMat);
+
+                    picYesil.Image?.Dispose();
+                    picYesil.Image = BitmapConverter.ToBitmap(yesilMat);
+
+                    picMavi.Image?.Dispose();
+                    picMavi.Image = BitmapConverter.ToBitmap(maviMat);
+                }
+
+                rozetOrijinal.MetinGuncelle($"{bgrKaynak.Width} × {bgrKaynak.Height}");
+                lblAnaliz.Text = $"Görüntü işlendi ({bgrKaynak.Width}×{bgrKaynak.Height} px) • Manuel Vec3b döngüsü ile R00, 0G0 ve 00B ayrıştırıldı.";
+            }
+            finally
+            {
+                geciciGri?.Dispose();
+            }
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Kanal Ayrıştırma İçin Resim Seçiniz");
@@ -249,50 +341,7 @@ namespace GoruntuIsleme
                     return;
                 }
 
-                // 1. Orijinal renkli görüntü
-                picOrijinal.Image?.Dispose();
-                picOrijinal.Image = BitmapConverter.ToBitmap(orijinal);
-
-                // BGR kanallarını ayır
-                Mat[] kanallar = Cv2.Split(orijinal);
-
-                try
-                {
-                    using (Mat sifirKanal = Mat.Zeros(orijinal.Size(), MatType.CV_8UC1))
-                    {
-                        // 2. Kırmızı Kanal (R00) -> BGR sırası: (0, 0, R)
-                        using (Mat kirmiziMat = new Mat())
-                        {
-                            Cv2.Merge(new Mat[] { sifirKanal, sifirKanal, kanallar[2] }, kirmiziMat);
-                            picKirmizi.Image?.Dispose();
-                            picKirmizi.Image = BitmapConverter.ToBitmap(kirmiziMat);
-                        }
-
-                        // 3. Yeşil Kanal (0G0) -> BGR sırası: (0, G, 0)
-                        using (Mat yesilMat = new Mat())
-                        {
-                            Cv2.Merge(new Mat[] { sifirKanal, kanallar[1], sifirKanal }, yesilMat);
-                            picYesil.Image?.Dispose();
-                            picYesil.Image = BitmapConverter.ToBitmap(yesilMat);
-                        }
-
-                        // 4. Mavi Kanal (00B) -> BGR sırası: (B, 0, 0)
-                        using (Mat maviMat = new Mat())
-                        {
-                            Cv2.Merge(new Mat[] { kanallar[0], sifirKanal, sifirKanal }, maviMat);
-                            picMavi.Image?.Dispose();
-                            picMavi.Image = BitmapConverter.ToBitmap(maviMat);
-                        }
-                    }
-                }
-                finally
-                {
-                    foreach (Mat kanal in kanallar)
-                        kanal.Dispose();
-                }
-
-                rozetOrijinal.MetinGuncelle($"{orijinal.Width} × {orijinal.Height}");
-                lblAnaliz.Text = $"Görüntü işlendi ({orijinal.Width}×{orijinal.Height} px) • Kırmızı (R00), Yeşil (0G0) ve Mavi (00B) kanalları ayrıştırıldı.";
+                KanallariAyirVeGoster(orijinal);
             }
         }
 

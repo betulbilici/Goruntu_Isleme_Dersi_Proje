@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -24,6 +26,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -331,6 +334,56 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta2-4.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat temp = BitmapConverter.ToMat(bmp))
+                {
+                    if (temp.Empty())
+                        return;
+
+                    GoruntuyuHazirla(temp);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Mat temp)
+        {
+            griMat?.Dispose();
+            griMat = new Mat();
+
+            if (temp.Channels() == 1)
+                temp.CopyTo(griMat);
+            else
+                Cv2.CvtColor(temp, griMat, ColorConversionCodes.BGR2GRAY);
+
+            picGiris.Image?.Dispose();
+            picGiris.Image = BitmapConverter.ToBitmap(griMat);
+            rozetGiris.MetinGuncelle($"{griMat.Width}×{griMat.Height}");
+
+            HistogramHesapla();
+            HistogramCiz();
+            lblAnaliz.Text = $"Resim yüklendi ({griMat.Width}×{griMat.Height} px) • Histogram üzerinde Sol Tık (X1) ve Sağ Tık (X2) yaparak sınırları seçiniz.";
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kontrast Germe İçin Resim Seçiniz");
@@ -344,18 +397,8 @@ namespace GoruntuIsleme
                     return;
                 }
 
-                griMat?.Dispose();
-                griMat = new Mat();
-                Cv2.CvtColor(temp, griMat, ColorConversionCodes.BGR2GRAY);
+                GoruntuyuHazirla(temp);
             }
-
-            picGiris.Image?.Dispose();
-            picGiris.Image = BitmapConverter.ToBitmap(griMat);
-            rozetGiris.MetinGuncelle($"{griMat.Width}×{griMat.Height}");
-
-            HistogramHesapla();
-            HistogramCiz();
-            lblAnaliz.Text = $"Resim yüklendi ({griMat.Width}×{griMat.Height} px) • Histogram üzerinde Sol Tık (X1) ve Sağ Tık (X2) yaparak sınırları seçiniz.";
         }
 
         private void PicHistogram_MouseDown(object sender, MouseEventArgs e)

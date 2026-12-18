@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -16,6 +18,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -127,7 +130,7 @@ namespace GoruntuIsleme
                 "• (2-1-3): Yapay Renk (GRB)\n" +
                 "• (1-3-2): Yapay Renk (RBG)\n" +
                 "• (2-3-1): Yapay Renk (GBR)\n\n" +
-                "Not: OpenCV matrisleri bellekte BGR sırasıyla tutulduğu için Cv2.Split ve Cv2.Merge ile bant sıraları yeniden birleştirilir.";
+                "Not: OpenCV matrisleri BGR sırasıyla tutulduğu için manuel Vec3b döngüsü ile bant sıraları yeniden birleştirilir.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Designer'daki 4 PictureBox'ı Modern Kartlara Taşıma)
@@ -238,6 +241,104 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string[] adayDosyalar = { "hafta1-5.jpg", "hafta1-7.jpg" };
+                string kaynakAdi = null;
+
+                foreach (string hedef in adayDosyalar)
+                {
+                    kaynakAdi = Array.Find(
+                        asm.GetManifestResourceNames(),
+                        n => n.EndsWith("." + hedef, StringComparison.OrdinalIgnoreCase)
+                          || n.Equals(hedef, StringComparison.OrdinalIgnoreCase));
+                    if (kaynakAdi != null) break;
+                }
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat original = BitmapConverter.ToMat(bmp))
+                {
+                    if (original.Empty())
+                        return;
+
+                    BantBilesimleriniUretVeGoster(original);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void BantBilesimleriniUretVeGoster(Mat original)
+        {
+            Mat bgrKaynak = original;
+            Mat geciciGri = null;
+
+            try
+            {
+                if (original.Channels() == 1)
+                {
+                    geciciGri = new Mat();
+                    Cv2.CvtColor(original, geciciGri, ColorConversionCodes.GRAY2BGR);
+                    bgrKaynak = geciciGri;
+                }
+
+                int yukseklik = bgrKaynak.Rows;
+                int genislik = bgrKaynak.Cols;
+
+                // 1. Bant Birleşimi (1-2-3): Doğal Renk (RGB)
+                picOrijinal.Image?.Dispose();
+                picOrijinal.Image = BitmapConverter.ToBitmap(bgrKaynak);
+
+                using (Mat mat213 = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                using (Mat mat132 = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                using (Mat mat231 = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                {
+                    for (int y = 0; y < yukseklik; y++)
+                    {
+                        for (int x = 0; x < genislik; x++)
+                        {
+                            Vec3b p = bgrKaynak.At<Vec3b>(y, x);
+                            byte b = p.Item0; // Bant 3
+                            byte g = p.Item1; // Bant 2
+                            byte r = p.Item2; // Bant 1
+
+                            // (2-1-3) GRB -> BGR: (B, R, G)
+                            mat213.Set(y, x, new Vec3b(b, r, g));
+                            // (1-3-2) RBG -> BGR: (G, B, R)
+                            mat132.Set(y, x, new Vec3b(g, b, r));
+                            // (2-3-1) GBR -> BGR: (R, B, G)
+                            mat231.Set(y, x, new Vec3b(r, b, g));
+                        }
+                    }
+
+                    picBant213.Image?.Dispose();
+                    picBant213.Image = BitmapConverter.ToBitmap(mat213);
+
+                    picBant132.Image?.Dispose();
+                    picBant132.Image = BitmapConverter.ToBitmap(mat132);
+
+                    picBant231.Image?.Dispose();
+                    picBant231.Image = BitmapConverter.ToBitmap(mat231);
+                }
+
+                rozetOrijinal.MetinGuncelle($"{bgrKaynak.Width} × {bgrKaynak.Height}");
+                lblAnaliz.Text = $"Görüntü işlendi ({bgrKaynak.Width}×{bgrKaynak.Height} px) • Manuel Vec3b döngüsü ile (1-2-3), (2-1-3), (1-3-2) ve (2-3-1) oluşturuldu.";
+            }
+            finally
+            {
+                geciciGri?.Dispose();
+            }
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Bant Birleşimi İçin Resim Seçiniz");
@@ -251,50 +352,7 @@ namespace GoruntuIsleme
                     return;
                 }
 
-                // 1. Bant Birleşimi (1-2-3): Doğal Renk (RGB)
-                picOrijinal.Image?.Dispose();
-                picOrijinal.Image = BitmapConverter.ToBitmap(original);
-
-                // OpenCV kanalları BGR sırasındadır:
-                // kanallar[0] = Mavi (Bant 3), kanallar[1] = Yeşil (Bant 2), kanallar[2] = Kırmızı (Bant 1)
-                Mat[] kanallar = Cv2.Split(original);
-
-                try
-                {
-                    // 2. Bant Birleşimi (2-1-3): Yapay Renk (GRB) -> BGR sırası: (B, R, G)
-                    using (Mat mat213 = new Mat())
-                    {
-                        Cv2.Merge(new Mat[] { kanallar[0], kanallar[2], kanallar[1] }, mat213);
-                        picBant213.Image?.Dispose();
-                        picBant213.Image = BitmapConverter.ToBitmap(mat213);
-                    }
-
-                    // 3. Bant Birleşimi (1-3-2): Yapay Renk (RBG) -> BGR sırası: (G, B, R)
-                    using (Mat mat132 = new Mat())
-                    {
-                        Cv2.Merge(new Mat[] { kanallar[1], kanallar[0], kanallar[2] }, mat132);
-                        picBant132.Image?.Dispose();
-                        picBant132.Image = BitmapConverter.ToBitmap(mat132);
-                    }
-
-                    // 4. Bant Birleşimi (2-3-1): Yapay Renk (GBR) -> BGR sırası: (R, B, G)
-                    using (Mat mat231 = new Mat())
-                    {
-                        Cv2.Merge(new Mat[] { kanallar[2], kanallar[0], kanallar[1] }, mat231);
-                        picBant231.Image?.Dispose();
-                        picBant231.Image = BitmapConverter.ToBitmap(mat231);
-                    }
-                }
-                finally
-                {
-                    for (int i = 0; i < kanallar.Length; i++)
-                    {
-                        kanallar[i]?.Dispose();
-                    }
-                }
-
-                rozetOrijinal.MetinGuncelle($"{original.Width} × {original.Height}");
-                lblAnaliz.Text = $"Görüntü işlendi ({original.Width}×{original.Height} px) • Bant birleşimleri (1-2-3), (2-1-3), (1-3-2) ve (2-3-1) oluşturuldu.";
+                BantBilesimleriniUretVeGoster(original);
             }
         }
 

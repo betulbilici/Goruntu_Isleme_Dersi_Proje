@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -28,6 +30,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -303,6 +306,58 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta2-3.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    GoruntuyuHazirla(yuklenen);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirla(Mat yuklenen)
+        {
+            orijinalGri?.Dispose();
+            orijinalGri = new Mat();
+
+            if (yuklenen.Channels() == 1)
+                yuklenen.CopyTo(orijinalGri);
+            else
+                Cv2.CvtColor(yuklenen, orijinalGri, ColorConversionCodes.BGR2GRAY);
+
+            picOrijinal.Image?.Dispose();
+            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalGri);
+            rozetOrijinal.MetinGuncelle($"{orijinalGri.Width}×{orijinalGri.Height}");
+
+            HistogramCiz(orijinalGri, picHistOrijinal, Color.FromArgb(250, 204, 21));
+
+            surguAlt.Value = 0;
+            surguUst.Value = 255;
+            SurguDegisti(true);
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Histogram Sıkıştırma İçin Resim Seçiniz");
@@ -316,20 +371,8 @@ namespace GoruntuIsleme
                     return;
                 }
 
-                orijinalGri?.Dispose();
-                orijinalGri = new Mat();
-                Cv2.CvtColor(yuklenen, orijinalGri, ColorConversionCodes.BGR2GRAY);
+                GoruntuyuHazirla(yuklenen);
             }
-
-            picOrijinal.Image?.Dispose();
-            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalGri);
-            rozetOrijinal.MetinGuncelle($"{orijinalGri.Width}×{orijinalGri.Height}");
-
-            HistogramCiz(orijinalGri, picHistOrijinal, Color.FromArgb(250, 204, 21));
-
-            surguAlt.Value = 0;
-            surguUst.Value = 255;
-            SurguDegisti(true);
         }
 
         private void SurguDegisti(bool altDegisti)

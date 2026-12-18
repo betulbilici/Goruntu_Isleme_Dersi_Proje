@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -11,22 +13,36 @@ namespace GoruntuIsleme
     public partial class Hafta2Odev2 : Form
     {
         private Mat orijinalMat = null;
-        private int[] histogramVerisi = new int[256];
+        private int[] histGri = new int[256];
+        private int[] histR = new int[256];
+        private int[] histG = new int[256];
+        private int[] histB = new int[256];
 
         private ModernHapRozet rozetGiris;
         private ModernHapRozet rozetCikis;
         private ModernHapRozet rozetAralik;
 
-        private ModernSurgu surguMin;
-        private ModernSurgu surguMax;
-        private Label lblMinDeger;
-        private Label lblMaxDeger;
+        // Gri mod sürgüleri (2 adet)
+        private Panel pnlGriKontrol;
+        private ModernSurgu surguMin, surguMax;
+        private Label lblMinDeger, lblMaxDeger;
+
+        // RGB mod panelleri, histogramları ve sürgüleri (3 histogram + 6 sürgü)
+        private TableLayoutPanel pnlRgbKontrol;
+        private PictureBox picHistR, picHistG, picHistB;
+        private TrackBar surguRMin, surguRMax, surguGMin, surguGMax, surguBMin, surguBMax;
+        private Label lblRMin, lblRMax, lblGMin, lblGMax, lblBMin, lblBMax;
+
+        // Histogram kartı içi kapsayıcı
+        private Panel pnlHistogramIcerik;
         private Label lblAnaliz;
+        private bool senkronizeDegisiyor = false;
 
         public Hafta2Odev2()
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -36,11 +52,8 @@ namespace GoruntuIsleme
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.Text = "Hafta 2 - Ödev 2: Aralık Eşikleme (Thresholding) ve Histogram Analizi";
 
-            // Designer'daki tüm eski kontrolleri gizle
             foreach (Control ctrl in this.Controls)
-            {
                 ctrl.Visible = false;
-            }
 
             // 2. Üst Gezinti Barı
             Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
@@ -60,7 +73,7 @@ namespace GoruntuIsleme
             );
 
             // 3. Sağ Kontrol Paneli
-            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 290);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 270);
 
             Label lblKontrolBaslik = new Label
             {
@@ -72,13 +85,11 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblKontrolBaslik);
 
-            // Resim Seç Butonu
-            ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Resim Seç", true, 252, 40);
+            ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Resim Seç", true, 234, 40);
             btnModernResimSec.Location = new Point(18, 52);
             btnModernResimSec.Click += btnResimSec_Click;
             pnlSag.Controls.Add(btnModernResimSec);
 
-            // Eşikleme Modu ComboBox
             Label lblMod = new Label
             {
                 Text = "Eşikleme Modu:",
@@ -92,8 +103,8 @@ namespace GoruntuIsleme
             cmbMod.Parent?.Controls.Remove(cmbMod);
             cmbMod.Visible = true;
             cmbMod.Location = new Point(18, 128);
-            cmbMod.Size = new Size(252, 32);
-            cmbMod.Font = new Font("Segoe UI", 9.8f);
+            cmbMod.Size = new Size(234, 32);
+            cmbMod.Font = new Font("Segoe UI", 9.5f);
             cmbMod.DropDownStyle = ComboBoxStyle.DropDownList;
             if (cmbMod.Items.Count == 0)
             {
@@ -105,68 +116,28 @@ namespace GoruntuIsleme
             cmbMod.SelectedIndexChanged += CmbMod_SelectedIndexChanged;
             pnlSag.Controls.Add(cmbMod);
 
-            // Alt Eşik Sürgüsü (Min: 0..255)
-            Panel pnlMinSurgu = FormGezintiYardimcisi.KartAltSurguPaneliOlustur(
-                solEtiket: "Alt Eşik (Min): 50",
-                sagAralik: "0 .. 255",
-                min: 0,
-                max: 255,
-                deger: 50,
-                surgu: out surguMin,
-                solLabel: out lblMinDeger
-            );
-            pnlMinSurgu.Location = new Point(18, 174);
-            pnlMinSurgu.Width = 252;
-            pnlSag.Controls.Add(pnlMinSurgu);
-
-            // Üst Eşik Sürgüsü (Max: 0..255)
-            Panel pnlMaxSurgu = FormGezintiYardimcisi.KartAltSurguPaneliOlustur(
-                solEtiket: "Üst Eşik (Max): 200",
-                sagAralik: "0 .. 255",
-                min: 0,
-                max: 255,
-                deger: 200,
-                surgu: out surguMax,
-                solLabel: out lblMaxDeger
-            );
-            pnlMaxSurgu.Location = new Point(18, 236);
-            pnlMaxSurgu.Width = 252;
-            pnlSag.Controls.Add(pnlMaxSurgu);
-
-            surguMin.Scroll += (s, e) => EsikSurguDegisti(true);
-            surguMax.Scroll += (s, e) => EsikSurguDegisti(false);
-
-            // Sıfırla Butonu
-            ModernHapButon btnSifirla = FormGezintiYardimcisi.ModernButonOlustur("🔄 Varsayılan [50 - 200]", false, 252, 36);
-            btnSifirla.Location = new Point(18, 302);
-            btnSifirla.Click += (s, e) =>
-            {
-                surguMin.Value = 50;
-                surguMax.Value = 200;
-                EsikSurguDegisti(true);
-            };
+            ModernHapButon btnSifirla = FormGezintiYardimcisi.ModernButonOlustur("🔄 Varsayılan [50 - 200]", false, 234, 36);
+            btnSifirla.Location = new Point(18, 174);
+            btnSifirla.Click += (s, e) => VarsayilanEsikleriAyarla();
             pnlSag.Controls.Add(btnSifirla);
 
-            // Açık Mavi Bilgi Kartı
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new Point(18, 352),
-                boyut: new Size(252, 220),
+                konum: new Point(18, 224),
+                boyut: new Size(234, 270),
                 icerikEtiketi: out Label lblBilgi
             );
             lblBilgi.Text =
                 "Aralık Eşikleme Kuralı:\n\n" +
-                "Min ≤ g(x, y) ≤ Max ise:\n" +
-                "• Piksel değeri korunur.\n" +
-                "Aralık dışındaysa:\n" +
-                "• Piksel 0 (Siyah) yapılır.\n\n" +
-                "Histogram üzerindeki kırmızı çizgiler seçili alt ve üst eşik sınırlarını gösterir.";
+                "• Gri: Y = 0.299R + 0.587G + 0.114B\n" +
+                "• Min ≤ değer ≤ Max ise korunur, dışındaysa 0 yapılır.\n" +
+                "• RGB modda R, G, B için 3 ayrı histogram ve 6 sürgü aktif olur.";
             pnlSag.Controls.Add(bilgiKarti);
 
-            // 4. Orta Çalışma Alanı (3 Kart Yan Yana + Alt Analiz Şeridi)
+            // 4. Orta Çalışma Alanı
             Panel pnlOrta = new Panel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(12),
+                Padding = new Padding(10),
                 BackColor = FormGezintiYardimcisi.TemaZemin
             };
 
@@ -177,7 +148,7 @@ namespace GoruntuIsleme
                 RowCount = 2
             };
             anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Absolute, 54f));
+            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
 
             TableLayoutPanel kartIzgara = new TableLayoutPanel
             {
@@ -185,9 +156,9 @@ namespace GoruntuIsleme
                 ColumnCount = 3,
                 RowCount = 1
             };
-            kartIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));
-            kartIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));
-            kartIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36f));
+            kartIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f));
+            kartIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24f));
+            kartIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52f));
             kartIzgara.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             rozetGiris = new ModernHapRozet();
@@ -201,11 +172,41 @@ namespace GoruntuIsleme
 
             MevcutPictureBoxKartaTasi(kartIzgara, 0, 0, "Orijinal Görüntü", picGiris, FormGezintiYardimcisi.TemaZemin, rozetGiris);
             MevcutPictureBoxKartaTasi(kartIzgara, 1, 0, "Eşiklenmiş Sonuç", picCikis, FormGezintiYardimcisi.TemaZemin, rozetCikis);
-            MevcutPictureBoxKartaTasi(kartIzgara, 2, 0, "Histogram Grafiği", picHistogram, Color.FromArgb(15, 23, 42), rozetAralik);
 
-            picHistogram.Resize += (s, e) => HistogramCiz();
+            // 3. Kart: Histogram + Mod bazlı sürgüler
+            ModernKartPanel histKart = new ModernKartPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(6),
+                Padding = new Padding(12)
+            };
 
-            // Alt Analiz Şeridi
+            Panel pnlHistUst = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.White };
+            pnlHistUst.Controls.Add(new Label
+            {
+                Text = "Histogram Grafiği",
+                UseMnemonic = false,
+                AutoSize = true,
+                Location = new Point(0, 4),
+                Font = new Font("Segoe UI Semibold", 9.8f, FontStyle.Bold),
+                ForeColor = FormGezintiYardimcisi.KoyuYazi,
+                BackColor = Color.White
+            });
+            rozetAralik.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            rozetAralik.Location = new Point(pnlHistUst.Width - rozetAralik.Width - 2, 2);
+            pnlHistUst.Resize += (s, e) => rozetAralik.Location = new Point(pnlHistUst.Width - rozetAralik.Width - 2, 2);
+            pnlHistUst.Controls.Add(rozetAralik);
+            rozetAralik.BringToFront();
+
+            pnlHistogramIcerik = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            GriVeRgbKontrolleriniOlustur();
+            pnlHistogramIcerik.Controls.Add(pnlRgbKontrol);
+            pnlHistogramIcerik.Controls.Add(pnlGriKontrol);
+
+            histKart.Controls.Add(pnlHistogramIcerik);
+            histKart.Controls.Add(pnlHistUst);
+            kartIzgara.Controls.Add(histKart, 2, 0);
+
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
                 "Aralık eşikleme ve histogram grafiğini incelemek için sağ panelden bir resim seçiniz.",
                 out lblAnaliz,
@@ -218,6 +219,135 @@ namespace GoruntuIsleme
 
             this.Controls.Add(pnlOrta);
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
+
+            ModGorunumunuGuncelle();
+        }
+
+        private void GriVeRgbKontrolleriniOlustur()
+        {
+            // --- GRI MOD: 1 Histogram + 2 Sürgü ---
+            pnlGriKontrol = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+
+            Panel pnlGriSurguAlt = new Panel { Dock = DockStyle.Bottom, Height = 108, BackColor = Color.White, Padding = new Padding(0, 6, 0, 0) };
+            Panel pMin = FormGezintiYardimcisi.KartAltSurguPaneliOlustur("Alt Eşik (Min): 50", "0 .. 255", 0, 255, 50, out surguMin, out lblMinDeger);
+            pMin.Dock = DockStyle.Top;
+            Panel pMax = FormGezintiYardimcisi.KartAltSurguPaneliOlustur("Üst Eşik (Max): 200", "0 .. 255", 0, 255, 200, out surguMax, out lblMaxDeger);
+            pMax.Dock = DockStyle.Top;
+            pnlGriSurguAlt.Controls.Add(pMax);
+            pnlGriSurguAlt.Controls.Add(pMin);
+
+            surguMin.Scroll += (s, e) => GriEsikDegisti(true);
+            surguMax.Scroll += (s, e) => GriEsikDegisti(false);
+
+            picHistogram.Parent?.Controls.Remove(picHistogram);
+            picHistogram.Visible = true;
+            picHistogram.Dock = DockStyle.Fill;
+            picHistogram.SizeMode = PictureBoxSizeMode.StretchImage;
+            picHistogram.BackColor = Color.FromArgb(15, 23, 42);
+            picHistogram.Resize += (s, e) => GriHistogramCiz();
+
+            pnlGriKontrol.Controls.Add(picHistogram);
+            pnlGriKontrol.Controls.Add(pnlGriSurguAlt);
+
+            // --- RGB MOD: 3 Ayrı Histogram + Her Birinin Altında 2'şer Sürgü (Toplam 6 Sürgü) ---
+            pnlRgbKontrol = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill,
+                ColumnCount = 1,
+                RowCount = 3,
+                BackColor = Color.White
+            };
+            for (int i = 0; i < 3; i++)
+                pnlRgbKontrol.RowStyles.Add(new RowStyle(SizeType.Percent, 33.33f));
+
+            pnlRgbKontrol.Controls.Add(KanalBlokuOlustur("R", Color.FromArgb(220, 38, 38), out picHistR, out surguRMin, out surguRMax, out lblRMin, out lblRMax), 0, 0);
+            pnlRgbKontrol.Controls.Add(KanalBlokuOlustur("G", Color.FromArgb(22, 163, 74), out picHistG, out surguGMin, out surguGMax, out lblGMin, out lblGMax), 0, 1);
+            pnlRgbKontrol.Controls.Add(KanalBlokuOlustur("B", Color.FromArgb(37, 99, 235), out picHistB, out surguBMin, out surguBMax, out lblBMin, out lblBMax), 0, 2);
+
+            surguRMin.Scroll += (s, e) => RgbEsikDegisti();
+            surguRMax.Scroll += (s, e) => RgbEsikDegisti();
+            surguGMin.Scroll += (s, e) => RgbEsikDegisti();
+            surguGMax.Scroll += (s, e) => RgbEsikDegisti();
+            surguBMin.Scroll += (s, e) => RgbEsikDegisti();
+            surguBMax.Scroll += (s, e) => RgbEsikDegisti();
+        }
+
+        private Panel KanalBlokuOlustur(
+            string kanalAdi,
+            Color etiketRengi,
+            out PictureBox histPb,
+            out TrackBar sMin,
+            out TrackBar sMax,
+            out Label lMin,
+            out Label lMax)
+        {
+            Panel blok = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 2, 0, 4), BackColor = Color.White };
+
+            TableLayoutPanel surguIzgara = new TableLayoutPanel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 56,
+                ColumnCount = 2,
+                RowCount = 1,
+                BackColor = Color.White
+            };
+            surguIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            surguIzgara.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+
+            Panel solHucre = KompaktSurguKutusu($"{kanalAdi} Min: 50", etiketRengi, 0, 255, 50, out sMin, out lMin);
+            Panel sagHucre = KompaktSurguKutusu($"{kanalAdi} Max: 200", etiketRengi, 0, 255, 200, out sMax, out lMax);
+
+            surguIzgara.Controls.Add(solHucre, 0, 0);
+            surguIzgara.Controls.Add(sagHucre, 1, 0);
+
+            histPb = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                BackColor = Color.FromArgb(15, 23, 42),
+                SizeMode = PictureBoxSizeMode.StretchImage
+            };
+            histPb.Resize += (s, e) => RgbHistogramlariCiz();
+
+            blok.Controls.Add(histPb);
+            blok.Controls.Add(surguIzgara);
+            return blok;
+        }
+
+        private Panel KompaktSurguKutusu(
+            string baslik,
+            Color vurgu,
+            int min,
+            int max,
+            int deger,
+            out TrackBar surgu,
+            out Label etiket)
+        {
+            Panel p = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 1, 6, 0), BackColor = Color.White };
+
+            etiket = new Label
+            {
+                Text = baslik,
+                Dock = DockStyle.Top,
+                Height = 17,
+                Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
+                ForeColor = vurgu,
+                BackColor = Color.White
+            };
+
+            surgu = new TrackBar
+            {
+                Dock = DockStyle.Fill,
+                Minimum = min,
+                Maximum = max,
+                Value = deger,
+                TickStyle = TickStyle.None,
+                BackColor = Color.White,
+                Margin = new Padding(0)
+            };
+
+            p.Controls.Add(surgu);
+            p.Controls.Add(etiket);
+            return p;
         }
 
         private void MevcutPictureBoxKartaTasi(
@@ -236,14 +366,8 @@ namespace GoruntuIsleme
                 Padding = new Padding(12)
             };
 
-            Panel pnlKartUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 30,
-                BackColor = Color.White
-            };
-
-            Label lbl = new Label
+            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 30, BackColor = Color.White };
+            pnlKartUst.Controls.Add(new Label
             {
                 Text = baslik,
                 UseMnemonic = false,
@@ -252,17 +376,13 @@ namespace GoruntuIsleme
                 Font = new Font("Segoe UI Semibold", 9.8f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
-            };
-            pnlKartUst.Controls.Add(lbl);
+            });
 
             if (sagUstRozet != null)
             {
                 sagUstRozet.Anchor = AnchorStyles.Top | AnchorStyles.Right;
                 sagUstRozet.Location = new Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
-                pnlKartUst.Resize += (s, e) =>
-                {
-                    sagUstRozet.Location = new Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
-                };
+                pnlKartUst.Resize += (s, e) => sagUstRozet.Location = new Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
                 pnlKartUst.Controls.Add(sagUstRozet);
                 sagUstRozet.BringToFront();
             }
@@ -279,26 +399,124 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
-        private void CmbMod_SelectedIndexChanged(object sender, EventArgs e)
+        private void VarsayilanEsikleriAyarla()
         {
-            rozetCikis?.MetinGuncelle(cmbMod.SelectedIndex == 0 ? "Gri-Ton" : "RGB");
+            senkronizeDegisiyor = true;
+            surguMin.Value = 50; surguMax.Value = 200;
+            surguRMin.Value = 50; surguRMax.Value = 200;
+            surguGMin.Value = 50; surguGMax.Value = 200;
+            surguBMin.Value = 50; surguBMax.Value = 200;
+            senkronizeDegisiyor = false;
+
+            lblMinDeger.Text = "Alt Eşik (Min): 50";
+            lblMaxDeger.Text = "Üst Eşik (Max): 200";
+            EtiketleriGuncelleRgb();
+            RozetAralikGuncelle();
+
+            HistogramlariCiz();
             EsiklemeUygula();
         }
 
-        private void EsikSurguDegisti(bool minDegisti)
+        private void EtiketleriGuncelleRgb()
         {
+            lblRMin.Text = $"R Min: {surguRMin.Value}";
+            lblRMax.Text = $"R Max: {surguRMax.Value}";
+            lblGMin.Text = $"G Min: {surguGMin.Value}";
+            lblGMax.Text = $"G Max: {surguGMax.Value}";
+            lblBMin.Text = $"B Min: {surguBMin.Value}";
+            lblBMax.Text = $"B Max: {surguBMax.Value}";
+        }
+
+        private void RozetAralikGuncelle()
+        {
+            if (cmbMod.SelectedIndex == 0)
+                rozetAralik?.MetinGuncelle($"[{surguMin.Value}-{surguMax.Value}]");
+            else
+                rozetAralik?.MetinGuncelle("RGB [R,G,B]");
+        }
+
+        private void ModGorunumunuGuncelle()
+        {
+            bool griMod = cmbMod.SelectedIndex == 0;
+            pnlGriKontrol.Visible = griMod;
+            pnlRgbKontrol.Visible = !griMod;
+            rozetCikis?.MetinGuncelle(griMod ? "Gri-Ton" : "RGB");
+            RozetAralikGuncelle();
+            HistogramlariCiz();
+        }
+
+        private void CmbMod_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            ModGorunumunuGuncelle();
+            VarsayilanGoruntuyuYukle();
+        }
+
+        private void GriEsikDegisti(bool minDegisti)
+        {
+            if (senkronizeDegisiyor) return;
             if (surguMin.Value > surguMax.Value)
             {
                 if (minDegisti) surguMax.Value = surguMin.Value;
                 else surguMin.Value = surguMax.Value;
             }
-
             lblMinDeger.Text = $"Alt Eşik (Min): {surguMin.Value}";
             lblMaxDeger.Text = $"Üst Eşik (Max): {surguMax.Value}";
-            rozetAralik?.MetinGuncelle($"[{surguMin.Value} - {surguMax.Value}]");
+            RozetAralikGuncelle();
 
-            HistogramCiz();
+            GriHistogramCiz();
             EsiklemeUygula();
+        }
+
+        private void RgbEsikDegisti()
+        {
+            if (senkronizeDegisiyor) return;
+            if (surguRMin.Value > surguRMax.Value) surguRMax.Value = surguRMin.Value;
+            if (surguGMin.Value > surguGMax.Value) surguGMax.Value = surguGMin.Value;
+            if (surguBMin.Value > surguBMax.Value) surguBMax.Value = surguBMin.Value;
+
+            EtiketleriGuncelleRgb();
+            RozetAralikGuncelle();
+
+            RgbHistogramlariCiz();
+            EsiklemeUygula();
+        }
+
+        private void VarsayilanGoruntuyuYukle()
+        {
+            bool griMod = cmbMod.SelectedIndex == 0;
+            string hedefDosya = griMod ? "hafta2-2-gri.jpg" : "hafta2-2.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                {
+                    if (okunan.Empty()) return;
+
+                    orijinalMat?.Dispose();
+                    orijinalMat = new Mat();
+                    if (okunan.Channels() == 1)
+                        Cv2.CvtColor(okunan, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        okunan.CopyTo(orijinalMat);
+
+                    GoruntuyuHazirlaVeIsle();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -315,43 +533,93 @@ namespace GoruntuIsleme
                 return;
             }
 
+            GoruntuyuHazirlaVeIsle();
+        }
+
+        private void GoruntuyuHazirlaVeIsle()
+        {
             picGiris.Image?.Dispose();
             picGiris.Image = BitmapConverter.ToBitmap(orijinalMat);
-
             rozetGiris.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
 
-            HistogramHesapla();
-            HistogramCiz();
+            HistogramlariHesapla();
+            HistogramlariCiz();
             EsiklemeUygula();
         }
 
-        private void HistogramHesapla()
+        private void HistogramlariHesapla()
         {
             if (orijinalMat == null) return;
-            Array.Clear(histogramVerisi, 0, histogramVerisi.Length);
+            Array.Clear(histGri, 0, 256);
+            Array.Clear(histR, 0, 256);
+            Array.Clear(histG, 0, 256);
+            Array.Clear(histB, 0, 256);
 
-            using (Mat gri = new Mat())
+            for (int y = 0; y < orijinalMat.Height; y++)
             {
-                Cv2.CvtColor(orijinalMat, gri, ColorConversionCodes.BGR2GRAY);
-                for (int y = 0; y < gri.Height; y++)
+                for (int x = 0; x < orijinalMat.Width; x++)
                 {
-                    for (int x = 0; x < gri.Width; x++)
-                    {
-                        byte val = gri.At<byte>(y, x);
-                        histogramVerisi[val]++;
-                    }
+                    Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
+                    byte b = bgr.Item0;
+                    byte g = bgr.Item1;
+                    byte r = bgr.Item2;
+
+                    histB[b]++;
+                    histG[g]++;
+                    histR[r]++;
+
+                    byte gri = (byte)Math.Clamp(Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
+                    histGri[gri]++;
                 }
             }
         }
 
-        private void HistogramCiz()
+        private void HistogramlariCiz()
+        {
+            if (cmbMod.SelectedIndex == 0)
+                GriHistogramCiz();
+            else
+                RgbHistogramlariCiz();
+        }
+
+        private void GriHistogramCiz()
         {
             if (picHistogram == null || orijinalMat == null) return;
+            int w = Math.Max(256, picHistogram.ClientSize.Width);
+            int h = Math.Max(100, picHistogram.ClientSize.Height);
+            picHistogram.Image?.Dispose();
+            picHistogram.Image = TekHistogramBitmap(w, h, histGri, surguMin.Value, surguMax.Value, Color.FromArgb(250, 204, 21));
+        }
 
-            int w = picHistogram.ClientSize.Width;
-            int h = picHistogram.ClientSize.Height;
-            if (w <= 5 || h <= 5) return;
+        private void RgbHistogramlariCiz()
+        {
+            if (orijinalMat == null) return;
 
+            if (picHistR != null)
+            {
+                int w = Math.Max(256, picHistR.ClientSize.Width);
+                int h = Math.Max(60, picHistR.ClientSize.Height);
+                picHistR.Image?.Dispose();
+                picHistR.Image = TekHistogramBitmap(w, h, histR, surguRMin.Value, surguRMax.Value, Color.FromArgb(248, 113, 113));
+            }
+            if (picHistG != null)
+            {
+                int w = Math.Max(256, picHistG.ClientSize.Width);
+                int h = Math.Max(60, picHistG.ClientSize.Height);
+                picHistG.Image?.Dispose();
+                picHistG.Image = TekHistogramBitmap(w, h, histG, surguGMin.Value, surguGMax.Value, Color.FromArgb(74, 222, 128));
+            }
+            if (picHistB != null)
+            {
+                int w = Math.Max(256, picHistB.ClientSize.Width);
+                int h = Math.Max(60, picHistB.ClientSize.Height);
+                picHistB.Image?.Dispose();
+                picHistB.Image = TekHistogramBitmap(w, h, histB, surguBMin.Value, surguBMax.Value, Color.FromArgb(96, 165, 250));
+            }
+        }
+
+        private Bitmap TekHistogramBitmap(int w, int h, int[] veri, int minT, int maxT, Color aktifRenk)
+        {
             Bitmap bmp = new Bitmap(w, h);
             using (Graphics g = Graphics.FromImage(bmp))
             {
@@ -359,73 +627,67 @@ namespace GoruntuIsleme
 
                 int maxSayi = 1;
                 for (int i = 0; i < 256; i++)
-                {
-                    if (histogramVerisi[i] > maxSayi)
-                        maxSayi = histogramVerisi[i];
-                }
+                    if (veri[i] > maxSayi) maxSayi = veri[i];
 
-                // Geçirilen aralık içindeki ve dışındaki çubukları belirginleştir
-                int minT = surguMin.Value;
-                int maxT = surguMax.Value;
-
-                using (Pen penAktif = new Pen(Color.FromArgb(250, 204, 21), 1.5f))
+                using (Pen penAktif = new Pen(aktifRenk, 1.5f))
                 using (Pen penPasif = new Pen(Color.FromArgb(100, 116, 139), 1f))
                 {
                     for (int i = 0; i < 256; i++)
                     {
                         float x = (float)i / 255f * (w - 1);
-                        float barBoyu = ((float)histogramVerisi[i] / maxSayi) * (h - 24);
-                        Pen seciliKalem = (i >= minT && i <= maxT) ? penAktif : penPasif;
-                        g.DrawLine(seciliKalem, x, h - 1, x, h - 1 - barBoyu);
+                        float barBoyu = ((float)veri[i] / maxSayi) * (h - 10);
+                        Pen p = (i >= minT && i <= maxT) ? penAktif : penPasif;
+                        g.DrawLine(p, x, h - 1, x, h - 1 - barBoyu);
                     }
                 }
 
-                // Min ve Max eşik sınırlarını gösteren kırmızı dikey çizgiler
-                using (Pen penKirmizi = new Pen(Color.FromArgb(239, 68, 68), 2f))
+                using (Pen penSinir = new Pen(Color.FromArgb(239, 68, 68), 1.8f))
                 {
                     float xMin = (float)minT / 255f * (w - 1);
                     float xMax = (float)maxT / 255f * (w - 1);
-
-                    g.DrawLine(penKirmizi, xMin, 0, xMin, h);
-                    g.DrawLine(penKirmizi, xMax, 0, xMax, h);
+                    g.DrawLine(penSinir, xMin, 0, xMin, h);
+                    g.DrawLine(penSinir, xMax, 0, xMax, h);
                 }
             }
-
-            picHistogram.Image?.Dispose();
-            picHistogram.Image = bmp;
+            return bmp;
         }
 
         private void EsiklemeUygula()
         {
             if (orijinalMat == null) return;
 
-            int minT = surguMin.Value;
-            int maxT = surguMax.Value;
             bool griMod = (cmbMod != null && cmbMod.SelectedIndex == 0);
 
             if (griMod)
             {
-                using (Mat gri = new Mat())
-                {
-                    Cv2.CvtColor(orijinalMat, gri, ColorConversionCodes.BGR2GRAY);
-                    using (Mat sonucGri = new Mat(gri.Size(), MatType.CV_8UC1))
-                    {
-                        for (int y = 0; y < gri.Height; y++)
-                        {
-                            for (int x = 0; x < gri.Width; x++)
-                            {
-                                byte val = gri.At<byte>(y, x);
-                                sonucGri.Set<byte>(y, x, (val >= minT && val <= maxT) ? val : (byte)0);
-                            }
-                        }
+                int minT = surguMin.Value;
+                int maxT = surguMax.Value;
 
-                        picCikis.Image?.Dispose();
-                        picCikis.Image = BitmapConverter.ToBitmap(sonucGri);
+                using (Mat sonucGri = new Mat(orijinalMat.Size(), MatType.CV_8UC1))
+                {
+                    for (int y = 0; y < orijinalMat.Height; y++)
+                    {
+                        for (int x = 0; x < orijinalMat.Width; x++)
+                        {
+                            Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
+                            byte gri = (byte)Math.Clamp(Math.Round(0.299 * bgr.Item2 + 0.587 * bgr.Item1 + 0.114 * bgr.Item0), 0, 255);
+                            sonucGri.Set<byte>(y, x, (gri >= minT && gri <= maxT) ? gri : (byte)0);
+                        }
                     }
+
+                    picCikis.Image?.Dispose();
+                    picCikis.Image = BitmapConverter.ToBitmap(sonucGri);
                 }
+
+                if (lblAnaliz != null)
+                    lblAnaliz.Text = $"Mod: Gri-Ton Eşikleme • Aralık: [{minT} - {maxT}] • Boyut: {orijinalMat.Width}×{orijinalMat.Height} px";
             }
             else
             {
+                int rMin = surguRMin.Value, rMax = surguRMax.Value;
+                int gMin = surguGMin.Value, gMax = surguGMax.Value;
+                int bMin = surguBMin.Value, bMax = surguBMax.Value;
+
                 using (Mat sonucRenkli = new Mat(orijinalMat.Size(), MatType.CV_8UC3))
                 {
                     for (int y = 0; y < orijinalMat.Height; y++)
@@ -434,23 +696,20 @@ namespace GoruntuIsleme
                         {
                             Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
 
-                            byte B = (bgr.Item0 >= minT && bgr.Item0 <= maxT) ? bgr.Item0 : (byte)0;
-                            byte G = (bgr.Item1 >= minT && bgr.Item1 <= maxT) ? bgr.Item1 : (byte)0;
-                            byte R = (bgr.Item2 >= minT && bgr.Item2 <= maxT) ? bgr.Item2 : (byte)0;
+                            byte b = (bgr.Item0 >= bMin && bgr.Item0 <= bMax) ? bgr.Item0 : (byte)0;
+                            byte g = (bgr.Item1 >= gMin && bgr.Item1 <= gMax) ? bgr.Item1 : (byte)0;
+                            byte r = (bgr.Item2 >= rMin && bgr.Item2 <= rMax) ? bgr.Item2 : (byte)0;
 
-                            sonucRenkli.Set(y, x, new Vec3b(B, G, R));
+                            sonucRenkli.Set(y, x, new Vec3b(b, g, r));
                         }
                     }
 
                     picCikis.Image?.Dispose();
                     picCikis.Image = BitmapConverter.ToBitmap(sonucRenkli);
                 }
-            }
 
-            if (lblAnaliz != null)
-            {
-                string modAdi = griMod ? "Gri-Ton Eşikleme" : "Renkli (RGB) Eşikleme";
-                lblAnaliz.Text = $"Mod: {modAdi} • Geçirilen Yoğunluk Aralığı: [{minT} - {maxT}] • Boyut: {orijinalMat.Width}×{orijinalMat.Height} px";
+                if (lblAnaliz != null)
+                    lblAnaliz.Text = $"Mod: Renkli (RGB) • R[{rMin}-{rMax}] G[{gMin}-{gMax}] B[{bMin}-{bMax}] • {orijinalMat.Width}×{orijinalMat.Height} px";
             }
         }
 

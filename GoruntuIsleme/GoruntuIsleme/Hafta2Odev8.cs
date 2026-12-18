@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -31,6 +33,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -287,6 +290,51 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta2-8.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    griMat?.Dispose();
+                    griMat = new Mat();
+                    if (yuklenen.Channels() == 1)
+                        yuklenen.CopyTo(griMat);
+                    else
+                        Cv2.CvtColor(yuklenen, griMat, ColorConversionCodes.BGR2GRAY);
+
+                    GoruntuyuEkranaYerlestir();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuEkranaYerlestir()
+        {
+            rozetGiris.MetinGuncelle($"{griMat.Width}×{griMat.Height}");
+            btnTemizle_Click(null, null);
+            lblAnaliz.Text = $"Görüntü yüklendi ({griMat.Width}×{griMat.Height} px) • Sol tık ile en fazla 10 referans noktası ekleyiniz.";
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Renklendirilecek Siyah-Beyaz Görüntüyü Seçiniz");
@@ -305,9 +353,7 @@ namespace GoruntuIsleme
                 Cv2.CvtColor(yuklenen, griMat, ColorConversionCodes.BGR2GRAY);
             }
 
-            rozetGiris.MetinGuncelle($"{griMat.Width}×{griMat.Height}");
-            btnTemizle_Click(null, null);
-            lblAnaliz.Text = $"Görüntü yüklendi ({griMat.Width}×{griMat.Height} px) • Sol tık ile en fazla 10 referans noktası ekleyiniz.";
+            GoruntuyuEkranaYerlestir();
         }
 
         private void btnRenkSec_Click(object sender, EventArgs e)

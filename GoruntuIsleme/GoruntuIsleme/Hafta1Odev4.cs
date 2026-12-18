@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -20,6 +22,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -183,8 +186,9 @@ namespace GoruntuIsleme
             );
             lblBilgi.Text =
                 "Mozaik & Blok Ortalama:\n\n" +
-                "• Görüntü N×N piksellik bloklara ayrılır ve her bloğun gri seviye ortalaması hesaplanır.\n" +
-                "• Seçilen (i, j) mozaik bloğu kırmızı çerçeve ile işaretlenir ve f_gray(i, j) değeri okunur.";
+                "• Gri dönüşüm döngüyle (0.299R + 0.587G + 0.114B) yapılır.\n" +
+                "• Kenar blokları kesilmeden ortalamaya dahil edilir.\n" +
+                "• Görüntülere tıklayarak veya (i, j) girerek f_gray(i, j) okuyun.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Yan Yana 2 Kart + Alt Analiz Şeridi)
@@ -222,6 +226,13 @@ namespace GoruntuIsleme
 
             MevcutPictureBoxKartaTasi(kartIzgara, 0, 0, "Orijinal Gri Seviye Görüntü", picGri, rozetOrijinal);
             MevcutPictureBoxKartaTasi(kartIzgara, 1, 0, "Mozaik Görüntü (Seçili Blok İşaretli)", picMozaik, rozetPikselDegeri);
+
+            picGri.Cursor = Cursors.Hand;
+            picMozaik.Cursor = Cursors.Hand;
+            picGri.MouseClick -= PictureBox_MouseClick;
+            picGri.MouseClick += PictureBox_MouseClick;
+            picMozaik.MouseClick -= PictureBox_MouseClick;
+            picMozaik.MouseClick += PictureBox_MouseClick;
 
             // Alt Analiz Şeridi
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
@@ -294,6 +305,80 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                const string hedefDosya = "lena.png";
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    GoruntuyuGriyeCevirVeYukle(yuklenen);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private Mat ManuelGriyeCevir(Mat renkliMat)
+        {
+            int genislik = renkliMat.Width;
+            int yukseklik = renkliMat.Height;
+            Mat gri = new Mat(yukseklik, genislik, MatType.CV_8UC1);
+
+            if (renkliMat.Channels() == 1)
+            {
+                renkliMat.CopyTo(gri);
+                return gri;
+            }
+
+            for (int y = 0; y < yukseklik; y++)
+            {
+                for (int x = 0; x < genislik; x++)
+                {
+                    Vec3b bgr = renkliMat.At<Vec3b>(y, x);
+                    double griDeger = (0.299 * bgr.Item2) + (0.587 * bgr.Item1) + (0.114 * bgr.Item0);
+                    gri.Set<byte>(y, x, (byte)Math.Clamp(Math.Round(griDeger), 0, 255));
+                }
+            }
+
+            return gri;
+        }
+
+        private void GoruntuyuGriyeCevirVeYukle(Mat yuklenen)
+        {
+            griMat?.Dispose();
+            griMat = ManuelGriyeCevir(yuklenen);
+
+            picGri.Image?.Dispose();
+            picGri.Image = BitmapConverter.ToBitmap(griMat);
+
+            mozaikMat?.Dispose();
+            mozaikMat = null;
+
+            picMozaik.Image?.Dispose();
+            picMozaik.Image = null;
+
+            rozetOrijinal.MetinGuncelle($"{griMat.Width} × {griMat.Height}");
+            rozetPikselDegeri.MetinGuncelle("f_gray(i,j) = -");
+            lblAnaliz.Text = $"Görüntü yüklendi ({griMat.Width}×{griMat.Height} px) • Adım boyutunu seçip 'Mozaik Oluştur' butonuna tıklayınız.";
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Gri Seviye Mozaik İçin Resim Seçiniz");
@@ -307,22 +392,7 @@ namespace GoruntuIsleme
                     return;
                 }
 
-                griMat?.Dispose();
-                griMat = new Mat();
-                Cv2.CvtColor(yuklenen, griMat, ColorConversionCodes.BGR2GRAY);
-
-                picGri.Image?.Dispose();
-                picGri.Image = BitmapConverter.ToBitmap(griMat);
-
-                mozaikMat?.Dispose();
-                mozaikMat = null;
-
-                picMozaik.Image?.Dispose();
-                picMozaik.Image = null;
-
-                rozetOrijinal.MetinGuncelle($"{griMat.Width} × {griMat.Height}");
-                rozetPikselDegeri.MetinGuncelle("f_gray(i,j) = -");
-                lblAnaliz.Text = $"Görüntü yüklendi ({griMat.Width}×{griMat.Height} px) • Adım boyutunu seçip 'Mozaik Oluştur' butonuna tıklayınız.";
+                GoruntuyuGriyeCevirVeYukle(yuklenen);
             }
         }
 
@@ -341,8 +411,9 @@ namespace GoruntuIsleme
                 if (blokBoyutu <= 0) blokBoyutu = 1;
             }
 
-            int yeniGenislik = griMat.Width / blokBoyutu;
-            int yeniYukseklik = griMat.Height / blokBoyutu;
+            // Sağ/alt kenar kesilmesin diye tavan bölmesi ile tüm blokları kapsa
+            int yeniGenislik = (griMat.Width + blokBoyutu - 1) / blokBoyutu;
+            int yeniYukseklik = (griMat.Height + blokBoyutu - 1) / blokBoyutu;
 
             if (yeniGenislik <= 0 || yeniYukseklik <= 0) return;
 
@@ -368,15 +439,66 @@ namespace GoruntuIsleme
                         }
                     }
 
-                    byte ortalamaGri = (byte)(toplamGri / sayac);
+                    byte ortalamaGri = (byte)(toplamGri / Math.Max(1, sayac));
                     mozaikMat.Set<byte>(i, j, ortalamaGri);
                 }
             }
 
             numI.Maximum = Math.Max(0, yeniYukseklik - 1);
             numJ.Maximum = Math.Max(0, yeniGenislik - 1);
+            numI.Value = Math.Min(numI.Value, numI.Maximum);
+            numJ.Value = Math.Min(numJ.Value, numJ.Maximum);
 
             KoordinatDegeriGuncelle(null, EventArgs.Empty);
+        }
+
+        private void PictureBox_MouseClick(object sender, MouseEventArgs e)
+        {
+            if (griMat == null) return;
+
+            PictureBox pb = sender as PictureBox;
+            if (pb?.Image == null) return;
+
+            if (!ZoomPikselKoordinatiBul(pb, e.Location, out int px, out int py))
+                return;
+
+            if (mozaikMat == null)
+                btnMozaikOlustur_Click(sender, EventArgs.Empty);
+
+            if (mozaikMat == null) return;
+
+            int i = Math.Clamp(py / blokBoyutu, 0, mozaikMat.Height - 1);
+            int j = Math.Clamp(px / blokBoyutu, 0, mozaikMat.Width - 1);
+
+            numI.Value = i;
+            numJ.Value = j;
+            KoordinatDegeriGuncelle(null, EventArgs.Empty);
+        }
+
+        private bool ZoomPikselKoordinatiBul(PictureBox pb, System.Drawing.Point tikNoktasi, out int imgX, out int imgY)
+        {
+            imgX = 0;
+            imgY = 0;
+
+            int imgW = pb.Image.Width;
+            int imgH = pb.Image.Height;
+            int boxW = pb.ClientSize.Width;
+            int boxH = pb.ClientSize.Height;
+            if (imgW <= 0 || imgH <= 0 || boxW <= 0 || boxH <= 0) return false;
+
+            float scale = Math.Min((float)boxW / imgW, (float)boxH / imgH);
+            float drawW = imgW * scale;
+            float drawH = imgH * scale;
+            float offsetX = (boxW - drawW) / 2f;
+            float offsetY = (boxH - drawH) / 2f;
+
+            if (tikNoktasi.X < offsetX || tikNoktasi.X >= offsetX + drawW ||
+                tikNoktasi.Y < offsetY || tikNoktasi.Y >= offsetY + drawH)
+                return false;
+
+            imgX = Math.Clamp((int)((tikNoktasi.X - offsetX) / scale), 0, imgW - 1);
+            imgY = Math.Clamp((int)((tikNoktasi.Y - offsetY) / scale), 0, imgH - 1);
+            return true;
         }
 
         private void KoordinatDegeriGuncelle(object sender, EventArgs e)
@@ -408,19 +530,18 @@ namespace GoruntuIsleme
 
                     int x = j * blokBoyutu;
                     int y = i * blokBoyutu;
-                    int merkezX = x + (blokBoyutu / 2);
-                    int merkezY = y + (blokBoyutu / 2);
+                    int rectW = Math.Min(blokBoyutu, renkliGosterim.Width - x);
+                    int rectH = Math.Min(blokBoyutu, renkliGosterim.Height - y);
+                    int merkezX = x + (rectW / 2);
+                    int merkezY = y + (rectH / 2);
 
-                    // Yüksek çözünürlüklü resimlerde Zoom küçültmesinde kaybolmaması için dinamik kalınlık
                     int kalinlik = Math.Max(2, griMat.Width / 300);
                     int nisanBoyu = Math.Max(18, griMat.Width / 35);
                     Scalar kirmizi = new Scalar(0, 0, 255);
 
-                    // 1. Seçilen bloğun kendi çerçevesi
-                    OpenCvSharp.Rect secilenAlan = new OpenCvSharp.Rect(x, y, blokBoyutu, blokBoyutu);
+                    OpenCvSharp.Rect secilenAlan = new OpenCvSharp.Rect(x, y, Math.Max(1, rectW), Math.Max(1, rectH));
                     Cv2.Rectangle(renkliGosterim, secilenAlan, kirmizi, kalinlik);
 
-                    // 2. Küçük blokların (ör. 2x2) yüksek çözünürlükte net seçilebilmesi için kırmızı hedef işareti
                     Cv2.Line(renkliGosterim,
                         new OpenCvSharp.Point(Math.Max(0, merkezX - nisanBoyu), merkezY),
                         new OpenCvSharp.Point(Math.Min(renkliGosterim.Width - 1, merkezX + nisanBoyu), merkezY),

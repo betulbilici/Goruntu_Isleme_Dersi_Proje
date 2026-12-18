@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -16,6 +18,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -126,7 +129,7 @@ namespace GoruntuIsleme
                 "• 1. Bant (R): (R, R, R) gri ton\n" +
                 "• 2. Bant (G): (G, G, G) gri ton\n" +
                 "• 3. Bant (B): (B, B, B) gri ton\n\n" +
-                "Her renk kanalı tek başına ayrıştırılıp 3 kanala aynı değer atanarak gri ton yoğunluğu elde edilir.";
+                "Manuel Vec3b döngüsüyle tek kanal 3 kanala kopyalanarak gri ton yoğunluğu elde edilir.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Designer'daki 4 PictureBox'ı Modern Kartlara Taşıma)
@@ -236,6 +239,101 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string[] adayDosyalar = { "hafta1-5.jpg", "hafta1-6.jpg" };
+                string kaynakAdi = null;
+
+                foreach (string hedef in adayDosyalar)
+                {
+                    kaynakAdi = Array.Find(
+                        asm.GetManifestResourceNames(),
+                        n => n.EndsWith("." + hedef, StringComparison.OrdinalIgnoreCase)
+                          || n.Equals(hedef, StringComparison.OrdinalIgnoreCase));
+                    if (kaynakAdi != null) break;
+                }
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat original = BitmapConverter.ToMat(bmp))
+                {
+                    if (original.Empty())
+                        return;
+
+                    BantGriTonlariniUretVeGoster(original);
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void BantGriTonlariniUretVeGoster(Mat original)
+        {
+            Mat bgrKaynak = original;
+            Mat geciciGri = null;
+
+            try
+            {
+                if (original.Channels() == 1)
+                {
+                    geciciGri = new Mat();
+                    Cv2.CvtColor(original, geciciGri, ColorConversionCodes.GRAY2BGR);
+                    bgrKaynak = geciciGri;
+                }
+
+                int yukseklik = bgrKaynak.Rows;
+                int genislik = bgrKaynak.Cols;
+
+                picOrijinal.Image?.Dispose();
+                picOrijinal.Image = BitmapConverter.ToBitmap(bgrKaynak);
+
+                using (Mat kirmiziGriMat = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                using (Mat yesilGriMat = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                using (Mat maviGriMat = new Mat(yukseklik, genislik, MatType.CV_8UC3))
+                {
+                    for (int y = 0; y < yukseklik; y++)
+                    {
+                        for (int x = 0; x < genislik; x++)
+                        {
+                            Vec3b p = bgrKaynak.At<Vec3b>(y, x);
+                            byte b = p.Item0;
+                            byte g = p.Item1;
+                            byte r = p.Item2;
+
+                            // BGR sırası: (R,R,R), (G,G,G), (B,B,B)
+                            kirmiziGriMat.Set(y, x, new Vec3b(r, r, r));
+                            yesilGriMat.Set(y, x, new Vec3b(g, g, g));
+                            maviGriMat.Set(y, x, new Vec3b(b, b, b));
+                        }
+                    }
+
+                    picKirmiziGri.Image?.Dispose();
+                    picKirmiziGri.Image = BitmapConverter.ToBitmap(kirmiziGriMat);
+
+                    picYesilGri.Image?.Dispose();
+                    picYesilGri.Image = BitmapConverter.ToBitmap(yesilGriMat);
+
+                    picMaviGri.Image?.Dispose();
+                    picMaviGri.Image = BitmapConverter.ToBitmap(maviGriMat);
+                }
+
+                rozetOrijinal.MetinGuncelle($"{bgrKaynak.Width} × {bgrKaynak.Height}");
+                lblAnaliz.Text = $"Görüntü işlendi ({bgrKaynak.Width}×{bgrKaynak.Height} px) • Manuel Vec3b döngüsü ile R, G ve B gri-tonları oluşturuldu.";
+            }
+            finally
+            {
+                geciciGri?.Dispose();
+            }
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Bant Ayrıştırma İçin Resim Seçiniz");
@@ -249,47 +347,7 @@ namespace GoruntuIsleme
                     return;
                 }
 
-                // 1. Orijinal renkli görüntü
-                picOrijinal.Image?.Dispose();
-                picOrijinal.Image = BitmapConverter.ToBitmap(original);
-
-                // BGR kanallarını ayır
-                Mat[] kanallar = Cv2.Split(original);
-
-                try
-                {
-                    // 2. Kırmızı bant gri-ton (R,R,R)
-                    using (Mat kirmiziGriMat = new Mat())
-                    {
-                        Cv2.Merge(new Mat[] { kanallar[2], kanallar[2], kanallar[2] }, kirmiziGriMat);
-                        picKirmiziGri.Image?.Dispose();
-                        picKirmiziGri.Image = BitmapConverter.ToBitmap(kirmiziGriMat);
-                    }
-
-                    // 3. Yeşil bant gri-ton (G,G,G)
-                    using (Mat yesilGriMat = new Mat())
-                    {
-                        Cv2.Merge(new Mat[] { kanallar[1], kanallar[1], kanallar[1] }, yesilGriMat);
-                        picYesilGri.Image?.Dispose();
-                        picYesilGri.Image = BitmapConverter.ToBitmap(yesilGriMat);
-                    }
-
-                    // 4. Mavi bant gri-ton (B,B,B)
-                    using (Mat maviGriMat = new Mat())
-                    {
-                        Cv2.Merge(new Mat[] { kanallar[0], kanallar[0], kanallar[0] }, maviGriMat);
-                        picMaviGri.Image?.Dispose();
-                        picMaviGri.Image = BitmapConverter.ToBitmap(maviGriMat);
-                    }
-                }
-                finally
-                {
-                    foreach (Mat kanal in kanallar)
-                        kanal.Dispose();
-                }
-
-                rozetOrijinal.MetinGuncelle($"{original.Width} × {original.Height}");
-                lblAnaliz.Text = $"Görüntü işlendi ({original.Width}×{original.Height} px) • Kırmızı (R), Yeşil (G) ve Mavi (B) bantlarının gri-ton karşılıkları oluşturuldu.";
+                BantGriTonlariniUretVeGoster(original);
             }
         }
 
