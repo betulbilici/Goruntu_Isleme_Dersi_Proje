@@ -10,6 +10,8 @@ namespace GoruntuIsleme
         private Bitmap bmpTonSkala;
         private Color secilenTemelRenk = Color.Red;
         private Color secilenSonRenk = Color.Red;
+        private Point anaRenkNokta = new Point(0, 0);
+        private int tonSkalaY = 0;
 
         // Sol taraftaki 48 adet özel renk kutucuğu
         private PictureBox[] ozelRenkKutulari = new PictureBox[48];
@@ -27,12 +29,14 @@ namespace GoruntuIsleme
             {
                 picAnaRenk.MouseDown += PicAnaRenk_MouseDown;
                 picAnaRenk.MouseMove += PicAnaRenk_MouseMove;
+                picAnaRenk.Paint += PicAnaRenk_Paint;
             }
 
             if (picTonSkala != null)
             {
                 picTonSkala.MouseDown += PicTonSkala_MouseDown;
                 picTonSkala.MouseMove += PicTonSkala_MouseMove;
+                picTonSkala.Paint += PicTonSkala_Paint;
             }
 
             this.Load += Hafta2Odev10_Load;
@@ -139,7 +143,7 @@ namespace GoruntuIsleme
             );
             lblBilgi.Text =
                 "Kullanım İpuçları:\n\n" +
-                "• Ortadaki renk düzleminden ana rengi, sağdaki şeritten koyuluk/açıklık tonunu seçiniz.\n" +
+                "• Ortadaki renk düzleminden ana rengi, sağdaki şeritten açık/koyu tonunu seçiniz.\n" +
                 "• Sol Tık: Kutudaki rengi seçer.\n" +
                 "• Sağ Tık: İlgili renk kutusunu siler.";
             this.Controls.Add(bilgiKarti);
@@ -149,6 +153,7 @@ namespace GoruntuIsleme
         {
             OzelRenkKutulariniOlustur();
             AnaRenkSpektrumunuCiz();
+            tonSkalaY = (picTonSkala != null && picTonSkala.Height > 0) ? picTonSkala.Height / 2 : 0;
             TonSkalasiniCiz(secilenTemelRenk);
             RengiGuncelle(secilenTemelRenk);
         }
@@ -181,6 +186,7 @@ namespace GoruntuIsleme
                     Location = new Point(baslangicX + sutun * (kutuW + bosluk), baslangicY + satir * (kutuH + bosluk)),
                     BorderStyle = BorderStyle.Fixed3D,
                     BackColor = Color.White,
+                    Tag = false,
                     Cursor = Cursors.Hand
                 };
 
@@ -191,7 +197,7 @@ namespace GoruntuIsleme
                     if (e.Button == MouseButtons.Left)
                     {
                         secilenKutuIndex = index;
-                        if (pb.BackColor != Color.White)
+                        if (pb.Tag is bool dolu && dolu)
                         {
                             RengiGuncelle(pb.BackColor);
                         }
@@ -199,6 +205,7 @@ namespace GoruntuIsleme
                     else if (e.Button == MouseButtons.Right)
                     {
                         pb.BackColor = Color.White;
+                        pb.Tag = false;
                         secilenKutuIndex = index;
                     }
                 };
@@ -231,9 +238,10 @@ namespace GoruntuIsleme
             }
 
             picAnaRenk.Image = bmpAnaRenk;
+            picAnaRenk.Invalidate();
         }
 
-        // Seçilen rengin açıktan koyuya ton skalasını çizdirme
+        // Üst yarı: Beyaz -> Seçilen Renk; Alt yarı: Seçilen Renk -> Siyah[cite: 8]
         private void TonSkalasiniCiz(Color temelRenk)
         {
             if (picTonSkala == null || picTonSkala.Width <= 0 || picTonSkala.Height <= 0) return;
@@ -243,15 +251,27 @@ namespace GoruntuIsleme
             bmpTonSkala?.Dispose();
             bmpTonSkala = new Bitmap(w, h);
 
+            double yari = Math.Max(1.0, h / 2.0);
+
             for (int y = 0; y < h; y++)
             {
-                double factor = 1.0 - ((double)y / (h - 1));
-
-                int r = (int)(temelRenk.R * factor);
-                int g = (int)(temelRenk.G * factor);
-                int b = (int)(temelRenk.B * factor);
-
-                Color tonRengi = Color.FromArgb(r, g, b);
+                Color tonRengi;
+                if (y < yari)
+                {
+                    double t = y / yari;
+                    int r = (int)Math.Round(255 + (temelRenk.R - 255) * t);
+                    int g = (int)Math.Round(255 + (temelRenk.G - 255) * t);
+                    int b = (int)Math.Round(255 + (temelRenk.B - 255) * t);
+                    tonRengi = Color.FromArgb(Math.Clamp(r, 0, 255), Math.Clamp(g, 0, 255), Math.Clamp(b, 0, 255));
+                }
+                else
+                {
+                    double factor = 1.0 - ((y - yari) / Math.Max(1.0, h - yari));
+                    int r = (int)Math.Round(temelRenk.R * factor);
+                    int g = (int)Math.Round(temelRenk.G * factor);
+                    int b = (int)Math.Round(temelRenk.B * factor);
+                    tonRengi = Color.FromArgb(Math.Clamp(r, 0, 255), Math.Clamp(g, 0, 255), Math.Clamp(b, 0, 255));
+                }
 
                 for (int x = 0; x < w; x++)
                 {
@@ -260,6 +280,40 @@ namespace GoruntuIsleme
             }
 
             picTonSkala.Image = bmpTonSkala;
+            picTonSkala.Invalidate();
+        }
+
+        private void PicAnaRenk_Paint(object sender, PaintEventArgs e)
+        {
+            if (bmpAnaRenk == null) return;
+            int x = Math.Clamp(anaRenkNokta.X, 0, picAnaRenk.Width - 1);
+            int y = Math.Clamp(anaRenkNokta.Y, 0, picAnaRenk.Height - 1);
+
+            using (Pen dis = new Pen(Color.Black, 2f))
+            using (Pen ic = new Pen(Color.White, 1.2f))
+            {
+                e.Graphics.DrawEllipse(dis, x - 6, y - 6, 12, 12);
+                e.Graphics.DrawEllipse(ic, x - 5, y - 5, 10, 10);
+            }
+        }
+
+        private void PicTonSkala_Paint(object sender, PaintEventArgs e)
+        {
+            if (bmpTonSkala == null) return;
+            int y = Math.Clamp(tonSkalaY, 0, picTonSkala.Height - 1);
+
+            Point[] ok =
+            {
+                new Point(0, y),
+                new Point(8, y - 5),
+                new Point(8, y + 5)
+            };
+            using (Brush f = new SolidBrush(Color.White))
+            using (Pen p = new Pen(Color.Black, 1.5f))
+            {
+                e.Graphics.FillPolygon(f, ok);
+                e.Graphics.DrawPolygon(p, ok);
+            }
         }
 
         private void PicAnaRenk_MouseDown(object sender, MouseEventArgs e) => AnaRenkSec(e);
@@ -273,9 +327,11 @@ namespace GoruntuIsleme
         {
             if (bmpAnaRenk == null || e.X < 0 || e.X >= bmpAnaRenk.Width || e.Y < 0 || e.Y >= bmpAnaRenk.Height) return;
 
+            anaRenkNokta = new Point(e.X, e.Y);
             secilenTemelRenk = bmpAnaRenk.GetPixel(e.X, e.Y);
             TonSkalasiniCiz(secilenTemelRenk);
             RengiGuncelle(secilenTemelRenk);
+            picAnaRenk.Invalidate();
         }
 
         private void PicTonSkala_MouseDown(object sender, MouseEventArgs e) => TonSec(e);
@@ -289,8 +345,10 @@ namespace GoruntuIsleme
         {
             if (bmpTonSkala == null || e.X < 0 || e.X >= bmpTonSkala.Width || e.Y < 0 || e.Y >= bmpTonSkala.Height) return;
 
+            tonSkalaY = e.Y;
             Color sonRenk = bmpTonSkala.GetPixel(e.X, e.Y);
             RengiGuncelle(sonRenk);
+            picTonSkala.Invalidate();
         }
 
         private void RengiGuncelle(Color c)
@@ -315,7 +373,8 @@ namespace GoruntuIsleme
             {
                 for (int i = 0; i < 48; i++)
                 {
-                    if (ozelRenkKutulari[i] != null && ozelRenkKutulari[i].BackColor == Color.White)
+                    PictureBox pb = ozelRenkKutulari[i];
+                    if (pb != null && !(pb.Tag is bool dolu && dolu))
                     {
                         hedefIndex = i;
                         break;
@@ -333,6 +392,7 @@ namespace GoruntuIsleme
             if (ozelRenkKutulari[hedefIndex] != null)
             {
                 ozelRenkKutulari[hedefIndex].BackColor = secilenSonRenk;
+                ozelRenkKutulari[hedefIndex].Tag = true;
                 secilenKutuIndex = -1;
             }
         }
@@ -348,6 +408,7 @@ namespace GoruntuIsleme
                     if (ozelRenkKutulari[i] != null)
                     {
                         ozelRenkKutulari[i].BackColor = Color.White;
+                        ozelRenkKutulari[i].Tag = false;
                     }
                 }
                 secilenKutuIndex = -1;

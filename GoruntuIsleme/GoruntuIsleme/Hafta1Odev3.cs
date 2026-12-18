@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -21,6 +23,8 @@ namespace GoruntuIsleme
 
             if (cmbOrnekleme.Items.Count > 0) cmbOrnekleme.SelectedIndex = 0;
             if (cmbNicemleme.Items.Count > 0) cmbNicemleme.SelectedIndex = 0;
+
+            VarsayilanGoruntuyuYukle();
 
             FormClosed += (s, e) =>
             {
@@ -223,6 +227,54 @@ namespace GoruntuIsleme
             kart.Controls.Add(mevcutPb);
             kart.Controls.Add(pnlKartUst);
             tablo.Controls.Add(kart, sutun, satir);
+        }
+
+        // GÖMÜLÜ KAYNAKTAN (hafta1-3.jpg) VARSAYILAN GÖRÜNTÜ YÜKLEME
+        private void VarsayilanGoruntuyuYukle()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                const string hedefDosya = "hafta1-3.jpg";
+                string? kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using Stream? stream = asm.GetManifestResourceStream(kaynakAdi);
+                if (stream == null)
+                    return;
+
+                using Bitmap bmp = new Bitmap(stream);
+                using Mat yuklenen = BitmapConverter.ToMat(bmp);
+                if (yuklenen.Empty())
+                    return;
+
+                Mat yeniMat = new Mat();
+                Cv2.Resize(yuklenen, yeniMat, new OpenCvSharp.Size(1000, 1000));
+
+                orijinalMat?.Dispose();
+                orijinalMat = yeniMat;
+
+                var eskiOrijinal = picOrijinal.Image;
+                var eskiSonuc = picSonuc.Image;
+
+                picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
+                picSonuc.Image = BitmapConverter.ToBitmap(orijinalMat);
+
+                eskiOrijinal?.Dispose();
+                eskiSonuc?.Dispose();
+
+                rozetOrijinal.MetinGuncelle("1000 × 1000");
+                rozetSonuc.MetinGuncelle("Hazır");
+            }
+            catch
+            {
+                // Kaynak bulunamazsa form boş açılır
+            }
         }
 
         // RESİM YÜKLEME

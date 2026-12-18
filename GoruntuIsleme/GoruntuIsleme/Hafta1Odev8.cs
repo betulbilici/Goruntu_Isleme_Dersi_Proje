@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -9,6 +11,7 @@ namespace GoruntuIsleme
     public partial class Hafta1Odev8 : Form
     {
         private Mat yuklenenMat = null;
+        private bool varsayilanGoruntuKullaniliyor = true;
         private ModernHapRozet rozetDurum;
         private Label lblBilgi;
         private Label lblAnaliz;
@@ -17,6 +20,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -103,7 +107,13 @@ namespace GoruntuIsleme
             {
                 cmbMod.SelectedIndex = 0; // Varsayılan: Gri-Ton (Grayscale)
             }
-            cmbMod.SelectedIndexChanged += (s, e) => { if (yuklenenMat != null) TumBitleriOlustur(); };
+            cmbMod.SelectedIndexChanged += (s, e) =>
+            {
+                if (varsayilanGoruntuKullaniliyor || yuklenenMat == null)
+                    VarsayilanGoruntuyuYukle();
+                else
+                    OnizlemeGoruntusunuGoster();
+            };
             pnlSag.Controls.Add(cmbMod);
 
             // Tüm Bitleri Oluştur Butonu
@@ -252,6 +262,75 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            bool griModMu = cmbMod.SelectedIndex == 0;
+            string hedefDosya = griModMu ? "lena.png" : "lena_rgb.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                {
+                    if (okunan.Empty())
+                        return;
+
+                    yuklenenMat?.Dispose();
+                    yuklenenMat = new Mat();
+                    if (okunan.Channels() == 1)
+                        Cv2.CvtColor(okunan, yuklenenMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        okunan.CopyTo(yuklenenMat);
+
+                    varsayilanGoruntuKullaniliyor = true;
+                    OnizlemeGoruntusunuGoster();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void OnizlemeGoruntusunuGoster()
+        {
+            if (yuklenenMat == null || yuklenenMat.Empty()) return;
+
+            bool griModMu = cmbMod.SelectedIndex == 0;
+            PictureBox[] kutular = { picBit8, picBit7, picBit6, picBit5, picBit4, picBit3, picBit2, picBit1 };
+
+            for (int i = 1; i < kutular.Length; i++)
+            {
+                kutular[i].Image?.Dispose();
+                kutular[i].Image = null;
+            }
+
+            using (Mat temelMat = new Mat())
+            {
+                if (griModMu)
+                    Cv2.CvtColor(yuklenenMat, temelMat, ColorConversionCodes.BGR2GRAY);
+                else
+                    yuklenenMat.CopyTo(temelMat);
+
+                picBit8.Image?.Dispose();
+                picBit8.Image = BitmapConverter.ToBitmap(temelMat);
+            }
+
+            string modMetni = griModMu ? "Gri-Ton (Grayscale)" : "Renkli (RGB)";
+            rozetDurum.MetinGuncelle("256 Ton");
+            lblAnaliz.Text = $"Görsel yüklendi ({modMetni}, {yuklenenMat.Width}×{yuklenenMat.Height} px) • Diğer bit seviyeleri için 'Tüm Bitleri Oluştur' butonuna basın.";
+        }
+
         private void BtnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Bit Derinliği Analizi İçin Resim Seçiniz");
@@ -267,7 +346,8 @@ namespace GoruntuIsleme
                 return;
             }
 
-            TumBitleriOlustur();
+            varsayilanGoruntuKullaniliyor = false;
+            OnizlemeGoruntusunuGoster();
         }
 
         private void BtnUygula_Click(object sender, EventArgs e)
@@ -307,7 +387,7 @@ namespace GoruntuIsleme
             }
 
             string modMetni = griModMu ? "Gri-Ton (Grayscale)" : "Renkli (RGB)";
-            rozetDurum.MetinGuncelle($"{yuklenenMat.Width}×{yuklenenMat.Height}");
+            rozetDurum.MetinGuncelle("256 Ton");
             lblAnaliz.Text = $"Mod: {modMetni} • m = 8 bit (G=256) seviyesinden m = 1 bit (G=2) seviyesine tüm kuantizasyon adımları oluşturuldu.";
         }
 
@@ -340,6 +420,7 @@ namespace GoruntuIsleme
         {
             yuklenenMat?.Dispose();
             yuklenenMat = null;
+            varsayilanGoruntuKullaniliyor = true;
 
             PictureBox[] kutular = { picBit8, picBit7, picBit6, picBit5, picBit4, picBit3, picBit2, picBit1 };
             foreach (PictureBox pb in kutular)

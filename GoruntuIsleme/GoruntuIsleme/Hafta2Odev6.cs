@@ -2,6 +2,8 @@
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -16,6 +18,9 @@ namespace GoruntuIsleme
         private List<Point> poligonNoktalari = new List<Point>();
         private bool poligonKapandi = false;
         private int[] roiHistogram = new int[256];
+        private int roiHistMin = 0;
+        private int roiHistMax = 255;
+        private bool roiHistKontrastAktif = false;
 
         private ModernHapRozet rozetResim;
         private ModernHapRozet rozetHist;
@@ -37,6 +42,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -122,7 +128,7 @@ namespace GoruntuIsleme
                 "Poligon Seçimi:\n" +
                 "• Sol Tık: Köşe noktası ekler.\n" +
                 "• Sağ Tık veya 'Poligonu Kapat': Seçili alanı kapatır.\n" +
-                "• Sürgüler yalnızca seçili alan içindeki piksellere etki eder.";
+                "• ROI histogramında Sol/Sağ Tık: [Min, Max] kontrast germe sınırları.";
             pnlSag.Controls.Add(ipucuKarti);
 
             // 4. Orta Çalışma Alanı (Üst: Ana Resim Kartı | Alt: Histogram + Açıklama Kartı | En Alt: Analiz Şeridi)
@@ -230,6 +236,7 @@ namespace GoruntuIsleme
             txtAciklama.ReadOnly = true;
             txtAciklama.Multiline = true;
             txtAciklama.ScrollBars = ScrollBars.Vertical;
+            txtAciklama.Text = string.Empty;
 
             aciklamaKart.Controls.Add(txtAciklama);
             aciklamaKart.Controls.Add(lblAciklamaBaslik);
@@ -251,7 +258,7 @@ namespace GoruntuIsleme
 
             Label lblHistBaslik = new Label
             {
-                Text = "Seçili Bölgenin (ROI) Histogramı",
+                Text = "Seçili Bölgenin (ROI) Histogramı — Sol: Min | Sağ: Max",
                 AutoSize = true,
                 Location = new Point(0, 3),
                 Font = new Font("Segoe UI Semibold", 9.6f, FontStyle.Bold),
@@ -274,6 +281,9 @@ namespace GoruntuIsleme
             picHistogram.Dock = DockStyle.Fill;
             picHistogram.BorderStyle = BorderStyle.None;
             picHistogram.BackColor = Color.FromArgb(15, 23, 42);
+            picHistogram.Cursor = Cursors.Hand;
+            picHistogram.MouseDown -= PicHistogram_MouseDown;
+            picHistogram.MouseDown += PicHistogram_MouseDown;
             picHistogram.Resize += (s, e) =>
             {
                 if (poligonKapandi) RoiHistogramCiz();
@@ -287,7 +297,7 @@ namespace GoruntuIsleme
 
             // En Alt Analiz Şeridi
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
-                "Resim seçip poligon köşelerini işaretleyin; poligon kapandıktan sonra sürgülerle bölgeyi düzenleyin.",
+                "Resim seçip poligon köşelerini işaretleyin; poligon kapandıktan sonra sürgülerle veya histogram sınırlarıyla bölgeyi düzenleyin.",
                 out lblAnaliz,
                 "Ray-Casting"
             );
@@ -299,9 +309,6 @@ namespace GoruntuIsleme
 
             this.Controls.Add(pnlOrta);
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
-
-            // Başlangıçta açıklamayı da doldur
-            btnAciklama_Click(null, null);
         }
 
         private ModernSurgu KompaktSurguEkle(Panel pnl, string baslik, int y, out Label lblDeger)
@@ -344,6 +351,45 @@ namespace GoruntuIsleme
             };
             pnl.Controls.Add(surgu);
             return surgu;
+        }
+
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta2-6.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    orijinalMat?.Dispose();
+                    orijinalMat = new Mat();
+                    if (yuklenen.Channels() == 1)
+                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        yuklenen.CopyTo(orijinalMat);
+
+                    btnTemizle_Click(null, null);
+                    lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Sol tıkla poligon noktalarını işaretleyin.";
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -418,6 +464,28 @@ namespace GoruntuIsleme
             }
         }
 
+        private void PicHistogram_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (!poligonKapandi || picHistogram.ClientSize.Width <= 1) return;
+
+            int val = Math.Clamp((int)((float)e.X / (picHistogram.ClientSize.Width - 1) * 255f), 0, 255);
+
+            if (e.Button == MouseButtons.Left)
+            {
+                roiHistMin = val;
+                if (roiHistMin >= roiHistMax) roiHistMax = Math.Min(255, roiHistMin + 1);
+                roiHistKontrastAktif = true;
+            }
+            else if (e.Button == MouseButtons.Right)
+            {
+                roiHistMax = val;
+                if (roiHistMax <= roiHistMin) roiHistMin = Math.Max(0, roiHistMax - 1);
+                roiHistKontrastAktif = true;
+            }
+
+            IslemleriUygula();
+        }
+
         private void btnKapat_Click(object sender, EventArgs e)
         {
             if (poligonNoktalari.Count >= 3)
@@ -436,6 +504,9 @@ namespace GoruntuIsleme
         {
             poligonNoktalari.Clear();
             poligonKapandi = false;
+            roiHistMin = 0;
+            roiHistMax = 255;
+            roiHistKontrastAktif = false;
 
             if (surguParlaklik != null) { surguParlaklik.Value = 0; lblValParlaklik.Text = "0"; }
             if (surguKontrast != null) { surguKontrast.Value = 0; lblValKontrast.Text = "0"; }
@@ -462,13 +533,26 @@ namespace GoruntuIsleme
 
             for (int i = 0, j = n - 1; i < n; j = i++)
             {
-                if (((poligon[i].Y > y) != (poligon[j].Y > y)) &&
-                    (x < (poligon[j].X - poligon[i].X) * (y - poligon[i].Y) / (poligon[j].Y - poligon[i].Y) + poligon[i].X))
+                double dy = poligon[j].Y - poligon[i].Y;
+                if (Math.Abs(dy) < 1e-9) continue;
+
+                if (((poligon[i].Y > y) != (poligon[j].Y > y)))
                 {
-                    iceride = !iceride;
+                    double kesisimX = poligon[i].X + (double)(poligon[j].X - poligon[i].X) * (y - poligon[i].Y) / dy;
+                    if (x < kesisimX)
+                    {
+                        iceride = !iceride;
+                    }
                 }
             }
             return iceride;
+        }
+
+        private byte HistogramKontrastGer(int eskiDeger, int minSinir, int maxSinir)
+        {
+            int payda = Math.Max(1, maxSinir - minSinir);
+            int yeniDeger = (int)Math.Round((eskiDeger - minSinir) * 255.0 / payda);
+            return (byte)Math.Clamp(yeniDeger, 0, 255);
         }
 
         private void IslemleriUygula()
@@ -527,6 +611,13 @@ namespace GoruntuIsleme
                                 r = (fKontrast * (r - 128.0)) + 128.0;
                             }
 
+                            if (roiHistKontrastAktif)
+                            {
+                                b = HistogramKontrastGer((int)Math.Round(b), roiHistMin, roiHistMax);
+                                g = HistogramKontrastGer((int)Math.Round(g), roiHistMin, roiHistMax);
+                                r = HistogramKontrastGer((int)Math.Round(r), roiHistMin, roiHistMax);
+                            }
+
                             b = Math.Clamp(b, 0, 255);
                             g = Math.Clamp(g, 0, 255);
                             r = Math.Clamp(r, 0, 255);
@@ -550,8 +641,12 @@ namespace GoruntuIsleme
                 picResim.Image?.Dispose();
                 picResim.Image = bmp;
 
-                rozetHist.MetinGuncelle($"{seciliPikselSayisi:N0} px");
-                lblAnaliz.Text = $"ROI Aktif ({poligonNoktalari.Count} köşe, {seciliPikselSayisi:N0} piksel) • P:{pVal}, C:{cVal:0}, R:{rVal}, G:{gVal}, B:{bVal}";
+                string histEtiket = roiHistKontrastAktif
+                    ? $"{seciliPikselSayisi:N0} px • [{roiHistMin}-{roiHistMax}]"
+                    : $"{seciliPikselSayisi:N0} px";
+                rozetHist.MetinGuncelle(histEtiket);
+                lblAnaliz.Text = $"ROI Aktif ({poligonNoktalari.Count} köşe, {seciliPikselSayisi:N0} piksel) • P:{pVal}, C:{cVal:0}, R:{rVal}, G:{gVal}, B:{bVal}" +
+                    (roiHistKontrastAktif ? $" • Hist Germe:[{roiHistMin}-{roiHistMax}]" : "");
             }
 
             RoiHistogramCiz();
@@ -618,6 +713,17 @@ namespace GoruntuIsleme
                         float x = (float)i / 255f * (w - 1);
                         float barH = ((float)roiHistogram[i] / max) * (h - 14);
                         g.DrawLine(p, x, h - 1, x, h - 1 - barH);
+                    }
+                }
+
+                if (roiHistKontrastAktif)
+                {
+                    using (Pen pSinir = new Pen(Color.FromArgb(250, 204, 21), 1.8f))
+                    {
+                        float xMin = (float)roiHistMin / 255f * (w - 1);
+                        float xMax = (float)roiHistMax / 255f * (w - 1);
+                        g.DrawLine(pSinir, xMin, 0, xMin, h);
+                        g.DrawLine(pSinir, xMax, 0, xMax, h);
                     }
                 }
             }

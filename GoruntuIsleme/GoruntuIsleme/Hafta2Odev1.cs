@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -19,6 +21,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -254,6 +257,56 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                const string hedefDosya = "hafta2-1.jpg";
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                {
+                    if (okunan.Empty())
+                        return;
+
+                    orijinalMat?.Dispose();
+                    orijinalMat = new Mat();
+                    if (okunan.Channels() == 1)
+                        Cv2.CvtColor(okunan, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        okunan.CopyTo(orijinalMat);
+
+                    OrijinaliGosterVeSifirla();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void OrijinaliGosterVeSifirla()
+        {
+            picOrijinal.Image?.Dispose();
+            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
+
+            rozetOrijinal.MetinGuncelle($"{orijinalMat.Width} × {orijinalMat.Height}");
+
+            if (modernSurguParlaklik != null)
+                modernSurguParlaklik.Value = 0;
+
+            ParlaklikGuncelle(0);
+        }
+
         private void ParlaklikGuncelle(int bDegeri)
         {
             string isaretli = bDegeri > 0 ? $"+{bDegeri}" : bDegeri.ToString();
@@ -285,15 +338,7 @@ namespace GoruntuIsleme
                 return;
             }
 
-            picOrijinal.Image?.Dispose();
-            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
-
-            rozetOrijinal.MetinGuncelle($"{orijinalMat.Width} × {orijinalMat.Height}");
-
-            if (modernSurguParlaklik != null)
-                modernSurguParlaklik.Value = 0;
-
-            ParlaklikGuncelle(0);
+            OrijinaliGosterVeSifirla();
         }
 
         // Slayttaki formüle göre parlaklık değiştirme metodu:

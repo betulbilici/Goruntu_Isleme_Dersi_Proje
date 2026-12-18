@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -13,7 +15,10 @@ namespace GoruntuIsleme
     {
         private Mat orijinalMat = null;
         private int[] griHistogram = new int[256];
+        private int[] islenmisHistogram = new int[256];
+        private bool islenmisHistogramHazir = false;
         private Point? bolgeselIsikMerkezi = null;
+        private bool histogramSurukleniyor = false;
 
         private ModernHapRozet rozetGiris;
         private ModernHapRozet rozetCikis;
@@ -22,16 +27,19 @@ namespace GoruntuIsleme
 
         private ModernSurgu surguEsik;
         private ModernSurgu surguMin;
+        private ModernSurgu surguMax;
         private ModernSurgu surguYaricap;
 
         private Label lblValEsik;
         private Label lblValMin;
+        private Label lblValMax;
         private Label lblValYaricap;
 
         public Hafta2Odev9()
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
         }
 
         private void ModernArayuzuUygula()
@@ -79,32 +87,33 @@ namespace GoruntuIsleme
                 Text = "Gece Görüş & Kontrast",
                 Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new Point(18, 16),
+                Location = new Point(18, 14),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblKontrolBaslik);
 
             // Gece Resmi Seç Butonu
-            ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Gece Resmi Seç", true, 252, 38);
-            btnModernResimSec.Location = new Point(18, 46);
+            ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Gece Resmi Seç", true, 252, 36);
+            btnModernResimSec.Location = new Point(18, 42);
             btnModernResimSec.Click += btnResimSec_Click;
             pnlSag.Controls.Add(btnModernResimSec);
 
             // Bölgesel Işığı Sıfırla Butonu
-            ModernHapButon btnModernSifirla = FormGezintiYardimcisi.ModernButonOlustur("🔄 Bölgesel Işığı Sıfırla", false, 252, 36);
-            btnModernSifirla.Location = new Point(18, 92);
+            ModernHapButon btnModernSifirla = FormGezintiYardimcisi.ModernButonOlustur("🔄 Bölgesel Işığı Sıfırla", false, 252, 34);
+            btnModernSifirla.Location = new Point(18, 84);
             btnModernSifirla.Click += btnSifirlaBolge_Click;
             pnlSag.Controls.Add(btnModernSifirla);
 
-            // 3 Adet Modern Sürgü
-            surguEsik = SurguEkle(pnlSag, "Kırılma Noktası (Mid)", 10, 240, 128, "", 142, out lblValEsik);
-            surguMin = SurguEkle(pnlSag, "Alt Sınır (Min)", 0, 100, 15, "", 198, out lblValMin);
-            surguYaricap = SurguEkle(pnlSag, "Spot Işık Yarıçapı", 20, 250, 80, " px", 254, out lblValYaricap);
+            // 4 Adet Modern Sürgü
+            surguMin = SurguEkle(pnlSag, "Alt Sınır (Min)", 0, 100, 15, "", 126, out lblValMin);
+            surguEsik = SurguEkle(pnlSag, "Kırılma Noktası (Mid)", 10, 240, 128, "", 174, out lblValEsik);
+            surguMax = SurguEkle(pnlSag, "Üst Kontrast Sınırı (Max)", 150, 255, 255, "", 222, out lblValMax);
+            surguYaricap = SurguEkle(pnlSag, "Spot Işık Yarıçapı", 20, 250, 80, " px", 270, out lblValYaricap);
 
             // Yeşil Fosfor Gece Görüş Efekti CheckBox
             chkYesilMod.Parent?.Controls.Remove(chkYesilMod);
             chkYesilMod.Visible = true;
-            chkYesilMod.Location = new Point(18, 314);
+            chkYesilMod.Location = new Point(18, 324);
             chkYesilMod.Font = new Font("Segoe UI Semibold", 9.4f, FontStyle.Bold);
             chkYesilMod.ForeColor = Color.FromArgb(22, 163, 74);
             chkYesilMod.Text = "Yeşil Fosfor Gece Görüş Efekti";
@@ -114,15 +123,15 @@ namespace GoruntuIsleme
 
             // Açık Mavi Bilgi Kartı
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new Point(18, 352),
+                konum: new Point(18, 358),
                 boyut: new Size(252, 220),
                 icerikEtiketi: out Label lblBilgi
             );
             lblBilgi.Text =
                 "Çalışma Mantığı:\n\n" +
-                "• [Min – Mid] aralığındaki karanlık pikseller gamma eğrisi ile [0 – 180] aralığına açılarak detaylar görünür kılınır.\n" +
-                "• [Mid – 255] aralığı sıkıştırılarak parlak patlamalar önlenir.\n" +
-                "• Sol görüntüye tıklayarak o bölgeye radyal spot ışık uygulayabilirsiniz.";
+                "• [Min – Mid] aralığındaki pikseller gamma eğrisi ile açılır; [Mid – Max] aralığı sıkıştırılır.\n" +
+                "• Min her zaman Mid-1 ile sınırlandırılır.\n" +
+                "• Histogramı sürükleyerek Mid eşiğini, sol resmi tıklayarak spot ışığı ayarlayın.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Üst: Giriş & Çıkış Kartları | Alt: Histogram Kartı | En Alt: Analiz Şeridi)
@@ -181,7 +190,7 @@ namespace GoruntuIsleme
 
             Label lblHistBaslik = new Label
             {
-                Text = "Gri-Ton Histogramı ve Kırılma Eşiği (Mid Sınırı)",
+                Text = "Gri-Ton Histogramı (Sarı: Orijinal | Yeşil: İşlenmiş) — Sürükleyerek Mid Seçin",
                 AutoSize = true,
                 Location = new Point(0, 3),
                 Font = new Font("Segoe UI Semibold", 9.6f, FontStyle.Bold),
@@ -204,6 +213,13 @@ namespace GoruntuIsleme
             picHistogram.Dock = DockStyle.Fill;
             picHistogram.BorderStyle = BorderStyle.None;
             picHistogram.BackColor = Color.FromArgb(15, 23, 42);
+            picHistogram.Cursor = Cursors.SizeWE;
+            picHistogram.MouseDown -= PicHistogram_MouseDown;
+            picHistogram.MouseDown += PicHistogram_MouseDown;
+            picHistogram.MouseMove -= PicHistogram_MouseMove;
+            picHistogram.MouseMove += PicHistogram_MouseMove;
+            picHistogram.MouseUp -= PicHistogram_MouseUp;
+            picHistogram.MouseUp += PicHistogram_MouseUp;
             picHistogram.Resize += (s, e) =>
             {
                 if (orijinalMat != null) HistogramCiz(surguEsik.Value);
@@ -262,11 +278,29 @@ namespace GoruntuIsleme
             };
             surgu.Scroll += (s, e) =>
             {
+                SinirlariDuzenle();
                 degerRef.Text = $"{surgu.Value}{birim}";
                 AlgoritmayiUygula();
             };
             pnl.Controls.Add(surgu);
             return surgu;
+        }
+
+        private void SinirlariDuzenle()
+        {
+            if (surguMin == null || surguEsik == null || surguMax == null) return;
+
+            int mid = surguEsik.Value;
+            int minSinir = Math.Min(surguMin.Value, Math.Max(surguMin.Minimum, mid - 1));
+            if (minSinir != surguMin.Value)
+                surguMin.Value = minSinir;
+
+            if (surguMax.Value <= mid)
+                surguMax.Value = Math.Min(surguMax.Maximum, mid + 1);
+
+            if (lblValMin != null) lblValMin.Text = surguMin.Value.ToString();
+            if (lblValEsik != null) lblValEsik.Text = surguEsik.Value.ToString();
+            if (lblValMax != null) lblValMax.Text = surguMax.Value.ToString();
         }
 
         private void ChkYesilMod_CheckedChanged(object sender, EventArgs e)
@@ -333,6 +367,55 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta2-9.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                {
+                    if (yuklenen.Empty())
+                        return;
+
+                    orijinalMat?.Dispose();
+                    orijinalMat = new Mat();
+                    if (yuklenen.Channels() == 1)
+                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        yuklenen.CopyTo(orijinalMat);
+
+                    GoruntuyuEkranaYerlestir();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuEkranaYerlestir()
+        {
+            bolgeselIsikMerkezi = null;
+            picGiris.Image?.Dispose();
+            picGiris.Image = BitmapConverter.ToBitmap(orijinalMat);
+            rozetGiris.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
+
+            HistogramHesapla();
+            AlgoritmayiUygula();
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Gece Görüş / Dinamik Kontrast İçin Resim Seçiniz");
@@ -347,13 +430,7 @@ namespace GoruntuIsleme
                 return;
             }
 
-            bolgeselIsikMerkezi = null;
-            picGiris.Image?.Dispose();
-            picGiris.Image = BitmapConverter.ToBitmap(orijinalMat);
-            rozetGiris.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
-
-            HistogramHesapla();
-            AlgoritmayiUygula();
+            GoruntuyuEkranaYerlestir();
         }
 
         private bool EkranKoordinatiniResmeCevir(int mouseX, int mouseY, out int gercekX, out int gercekY)
@@ -391,6 +468,34 @@ namespace GoruntuIsleme
             }
         }
 
+        private void HistogramdanMidAyarla(int mouseX)
+        {
+            if (orijinalMat == null || picHistogram.ClientSize.Width <= 1) return;
+
+            int yeniMid = Math.Clamp((int)((float)mouseX / (picHistogram.ClientSize.Width - 1) * 255f), surguEsik.Minimum, surguEsik.Maximum);
+            surguEsik.Value = yeniMid;
+            SinirlariDuzenle();
+            AlgoritmayiUygula();
+        }
+
+        private void PicHistogram_MouseDown(object sender, MouseEventArgs e)
+        {
+            if (orijinalMat == null || e.Button != MouseButtons.Left) return;
+            histogramSurukleniyor = true;
+            HistogramdanMidAyarla(e.X);
+        }
+
+        private void PicHistogram_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!histogramSurukleniyor || orijinalMat == null) return;
+            HistogramdanMidAyarla(e.X);
+        }
+
+        private void PicHistogram_MouseUp(object sender, MouseEventArgs e)
+        {
+            histogramSurukleniyor = false;
+        }
+
         private void btnSifirlaBolge_Click(object sender, EventArgs e)
         {
             bolgeselIsikMerkezi = null;
@@ -425,6 +530,7 @@ namespace GoruntuIsleme
             for (int i = 0; i < 256; i++)
             {
                 if (griHistogram[i] > max) max = griHistogram[i];
+                if (islenmisHistogramHazir && islenmisHistogram[i] > max) max = islenmisHistogram[i];
             }
 
             using (Graphics g = Graphics.FromImage(bmp))
@@ -438,6 +544,19 @@ namespace GoruntuIsleme
                         float x = (float)i / 255f * (w - 1);
                         float barH = ((float)griHistogram[i] / max) * (h - 14);
                         g.DrawLine(pBar, x, h - 1, x, h - 1 - barH);
+                    }
+                }
+
+                if (islenmisHistogramHazir)
+                {
+                    using (Pen pYeni = new Pen(Color.FromArgb(74, 222, 128), 1.2f))
+                    {
+                        for (int i = 0; i < 256; i++)
+                        {
+                            float x = (float)i / 255f * (w - 1);
+                            float barH = ((float)islenmisHistogram[i] / max) * (h - 14);
+                            g.DrawLine(pYeni, x, h - 1, x, h - 1 - barH);
+                        }
                     }
                 }
 
@@ -466,12 +585,15 @@ namespace GoruntuIsleme
         {
             if (orijinalMat == null) return;
 
-            int mid = surguEsik.Value;
+            SinirlariDuzenle();
+
             int minVal = surguMin.Value;
+            int mid = surguEsik.Value;
+            int maxVal = surguMax.Value;
             int yaricap = surguYaricap.Value;
             bool yesilMod = chkYesilMod != null && chkYesilMod.Checked;
 
-            HistogramCiz(mid);
+            Array.Clear(islenmisHistogram, 0, 256);
 
             using (Mat islenmis = new Mat(orijinalMat.Height, orijinalMat.Width, MatType.CV_8UC3))
             {
@@ -487,10 +609,14 @@ namespace GoruntuIsleme
                         double oran = (double)(i - minVal) / Math.Max(1, mid - minVal);
                         lut[i] = (byte)Math.Min(255, Math.Pow(oran, 0.6) * 180.0);
                     }
+                    else if (i <= maxVal)
+                    {
+                        double oran = (double)(i - mid) / Math.Max(1, maxVal - mid);
+                        lut[i] = (byte)Math.Min(255, 180.0 + (oran * 75.0));
+                    }
                     else
                     {
-                        double oran = (double)(i - mid) / Math.Max(1, 255 - mid);
-                        lut[i] = (byte)Math.Min(255, 180.0 + (oran * 75.0));
+                        lut[i] = 255;
                     }
                 }
 
@@ -534,8 +660,13 @@ namespace GoruntuIsleme
                         r = Math.Clamp(r, 0, 255);
 
                         islenmis.Set(y, x, new Vec3b((byte)b, (byte)g, (byte)r));
+
+                        int griSonuc = (int)(r * 0.299 + g * 0.587 + b * 0.114);
+                        islenmisHistogram[Math.Clamp(griSonuc, 0, 255)]++;
                     }
                 }
+
+                islenmisHistogramHazir = true;
 
                 Bitmap bmpCikis = BitmapConverter.ToBitmap(islenmis);
 
@@ -556,11 +687,13 @@ namespace GoruntuIsleme
                 picCikis.Image = bmpCikis;
             }
 
+            HistogramCiz(mid);
+
             rozetCikis.MetinGuncelle(yesilMod ? "Gece Görüş" : "LUT Aktif");
             string spotBilgi = bolgeselIsikMerkezi.HasValue
                 ? $"Spot Işık: ({bolgeselIsikMerkezi.Value.X}, {bolgeselIsikMerkezi.Value.Y}), r={yaricap}px"
                 : "Spot Işık: Yok";
-            lblAnaliz.Text = $"Min: {minVal} | Mid: {mid} • {spotBilgi} • Mod: {(yesilMod ? "Yeşil Fosfor" : "Doğal Renk")}";
+            lblAnaliz.Text = $"Min: {minVal} | Mid: {mid} | Max: {maxVal} • {spotBilgi} • Mod: {(yesilMod ? "Yeşil Fosfor" : "Doğal Renk")}";
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

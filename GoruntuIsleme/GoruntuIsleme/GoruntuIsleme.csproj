@@ -35,4 +35,38 @@
     </Content>
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Remove="OrnekGorseller\hafta1-3.jpg" />
+    <Content Remove="OrnekGorseller\hafta1-5.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-1.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-2-gri.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-2.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-3.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-4.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-5.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-6.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-8.jpg" />
+    <Content Remove="OrnekGorseller\hafta2-9.jpg" />
+    <Content Remove="OrnekGorseller\kisi_onplan.jpg" />
+    <Content Remove="OrnekGorseller\lena.png" />
+    <Content Remove="OrnekGorseller\lena_rgb.jpg" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="OrnekGorseller\hafta1-3.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta1-5.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-1.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-2-gri.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-2.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-3.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-4.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-5.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-6.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-8.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\hafta2-9.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\kisi_onplan.jpg" />
+    <EmbeddedResource Include="OrnekGorseller\lena.png" />
+    <EmbeddedResource Include="OrnekGorseller\lena_rgb.jpg" />
+  </ItemGroup>
+
 </Project>

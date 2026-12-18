@@ -7,6 +7,8 @@ namespace GoruntuIsleme
     public partial class Form1 : Form
     {
         private readonly LinkLabel[] _haftaLinkleri;
+        private readonly Size _standartBoyut = new Size(1250, 750);
+        private bool _ilkAcilis = true;
 
         public Form1()
         {
@@ -22,7 +24,7 @@ namespace GoruntuIsleme
             this.DoubleBuffered = true;
             this.BackColor = Color.FromArgb(4, 12, 24);
             this.BackgroundImageLayout = ImageLayout.Zoom;
-            this.ClientSize = new Size(1250, 750);
+            this.ClientSize = _standartBoyut;
             this.MinimumSize = new Size(1050, 680);
             this.FormBorderStyle = FormBorderStyle.Sizable;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -30,6 +32,49 @@ namespace GoruntuIsleme
 
             this.Load += Form1_Load;
             this.Resize += (s, e) => MenuyuHizala();
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (_ilkAcilis)
+            {
+                _ilkAcilis = false;
+                NormalBoundsOrtala();
+                MenuyuHizala();
+            }
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (this.Visible)
+                MenuyuHizala();
+        }
+
+        public void BuyukAcAmaKuculunceOrtaliKalsin()
+        {
+            NormalBoundsOrtala();
+            this.WindowState = FormWindowState.Maximized;
+            MenuyuHizala();
+        }
+
+        private void NormalBoundsOrtala()
+        {
+            Rectangle alan = Screen.FromControl(this).WorkingArea;
+
+            int frameW = this.Width - this.ClientSize.Width;
+            int frameH = this.Height - this.ClientSize.Height;
+            int hedefW = _standartBoyut.Width + frameW;
+            int hedefH = _standartBoyut.Height + frameH;
+
+            int x = alan.Left + Math.Max(0, (alan.Width - hedefW) / 2);
+            int y = alan.Top + Math.Max(0, (alan.Height - hedefH) / 2);
+
+            if (this.WindowState == FormWindowState.Maximized)
+                this.WindowState = FormWindowState.Normal;
+
+            this.Bounds = new Rectangle(x, y, hedefW, hedefH);
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -146,8 +191,6 @@ namespace GoruntuIsleme
                 case 4:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta4Odev1());
                     break;
-
-
                 case 6:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev3());
                     break;

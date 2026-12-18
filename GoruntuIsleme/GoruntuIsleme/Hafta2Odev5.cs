@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.IO;
+using System.Reflection;
 using System.Windows.Forms;
 using OpenCvSharp;
 using OpenCvSharp.Extensions;
@@ -27,6 +29,7 @@ namespace GoruntuIsleme
         {
             InitializeComponent();
             ModernArayuzuUygula();
+            VarsayilanGoruntuyuYukle();
             this.Shown += (s, e) =>
             {
                 if (orijinalMat != null)
@@ -141,9 +144,9 @@ namespace GoruntuIsleme
                 ColumnCount = 1,
                 RowCount = 4
             };
-            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 46f));
-            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 28f));
-            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 26f));
+            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));
+            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 39f));
+            anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Percent, 23f));
             anaYerlesim.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
 
             // Satır 0: 3 Görüntü Kartı
@@ -351,6 +354,55 @@ namespace GoruntuIsleme
             tablo.Controls.Add(kart, sutun, satir);
         }
 
+        private void VarsayilanGoruntuyuYukle()
+        {
+            const string hedefDosya = "hafta2-5.jpg";
+
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                string kaynakAdi = Array.Find(
+                    asm.GetManifestResourceNames(),
+                    n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
+                      || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
+
+                if (kaynakAdi == null)
+                    return;
+
+                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
+                using (Bitmap bmp = new Bitmap(stream))
+                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                {
+                    if (okunan.Empty())
+                        return;
+
+                    orijinalMat?.Dispose();
+                    orijinalMat = new Mat();
+                    if (okunan.Channels() == 1)
+                        Cv2.CvtColor(okunan, orijinalMat, ColorConversionCodes.GRAY2BGR);
+                    else
+                        okunan.CopyTo(orijinalMat);
+
+                    GoruntuyuHazirlaVeCiz();
+                }
+            }
+            catch
+            {
+                // Kaynak bulunamazsa boş açılır
+            }
+        }
+
+        private void GoruntuyuHazirlaVeCiz()
+        {
+            picOrijinal.Image?.Dispose();
+            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
+            rozetOrijinal.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
+
+            this.PerformLayout();
+            HistogramlariHesaplaVeCiz();
+            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Histogramlar üzerinden Sol/Sağ tıkla sınırları belirleyin.";
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Kontrast Karşılaştırması İçin Resim Seçiniz");
@@ -365,13 +417,7 @@ namespace GoruntuIsleme
                 return;
             }
 
-            picOrijinal.Image?.Dispose();
-            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
-            rozetOrijinal.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
-
-            this.PerformLayout();
-            HistogramlariHesaplaVeCiz();
-            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Histogramlar üzerinden Sol/Sağ tıkla sınırları belirleyin.";
+            GoruntuyuHazirlaVeCiz();
         }
 
         private void HistMouseDown(MouseEventArgs e, TextBox txtMin, TextBox txtMax, int kanalIdx)
@@ -466,7 +512,7 @@ namespace GoruntuIsleme
                         for (int i = 0; i < 256; i++)
                         {
                             float x = (float)i / 255f * (w - 1);
-                            float barH = ((float)hist[i] / max) * (h - 10);
+                            float barH = ((float)hist[i] / max) * (h - 6);
                             g.DrawLine(p, x, h - 1, x, h - 1 - barH);
                         }
                     }
