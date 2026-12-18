@@ -7,6 +7,8 @@ namespace GoruntuIsleme
     public partial class Form1 : Form
     {
         private readonly LinkLabel[] _haftaLinkleri;
+        private readonly Size _standartBoyut = new Size(1250, 720);
+        private bool _ilkAcilis = true;
         private readonly Button[] _altMenuButonlari = new Button[10];
 
         public Form1()
