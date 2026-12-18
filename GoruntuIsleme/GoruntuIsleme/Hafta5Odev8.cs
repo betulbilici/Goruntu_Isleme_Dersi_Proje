@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -37,7 +37,7 @@ namespace GoruntuIsleme
 
         private void btnBasadon_Click(object sender, EventArgs e)
         {
-            FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev1());
+            FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev1());
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)

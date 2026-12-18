@@ -32,8 +32,6 @@ namespace GoruntuIsleme
                 girisResmi = null;
                 ResimAta(picGiris, null);
                 ResimAta(picCikis, null);
-                if (e.CloseReason == CloseReason.UserClosing)
-                    Application.Exit();
             };
         }
 

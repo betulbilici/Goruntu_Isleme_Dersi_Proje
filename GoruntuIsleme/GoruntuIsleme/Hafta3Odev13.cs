@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -55,14 +55,10 @@ namespace GoruntuIsleme
                     else
                         FormGezintiYardimcisi.FormGecisYap(this, new Hafta3Odev12());
                 },
-                sonrakiYazi: "Ana Menü >",
+                sonrakiYazi: "Hafta 4 >",
                 sonrakiTikla: () =>
                 {
-                    Form anaForm = Application.OpenForms["Form1"];
-                    if (anaForm != null)
-                        FormGezintiYardimcisi.FormGecisYap(this, anaForm);
-                    else
-                        FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+                    FormGezintiYardimcisi.FormGecisYap(this, new Hafta4Odev1());
                 }
             );
 

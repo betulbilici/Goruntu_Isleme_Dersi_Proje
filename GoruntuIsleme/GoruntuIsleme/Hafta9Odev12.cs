@@ -36,8 +36,6 @@ namespace GoruntuIsleme
             FormClosed += (s, e) =>
             {
                 Temizle();
-                if (e.CloseReason == CloseReason.UserClosing)
-                    Application.Exit();
             };
             SimulasyonuBaslat();
         }
@@ -47,7 +45,8 @@ namespace GoruntuIsleme
             Panel ust = FormGezintiYardimcisi.UstBarOlustur(
                 this, "Foto Kapan • Büyük Hareketleri Algılama",
                 "< Ödev 11", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev11()); },
-                null, null, haftaRozetMetni: "HAFTA 9 • ÖDEV 12");
+                "Hafta 10 >", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta10Odev1()); },
+                haftaRozetMetni: "HAFTA 9 • ÖDEV 12");
             Panel sag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 305);
             int y = 14;
 

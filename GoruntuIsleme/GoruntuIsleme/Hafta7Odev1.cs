@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -63,7 +63,7 @@ namespace GoruntuIsleme
             FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 270,
+                Width = 395,
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
                 BackColor = Color.Transparent,
@@ -79,8 +79,13 @@ namespace GoruntuIsleme
             Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 125, 36);
             btnAnaMenu.FlatAppearance.BorderSize = 1;
             btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
+            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
             pnlNavButonlar.Controls.Add(btnAnaMenu);
+
+            Button btnOnceki = StilButon("← Hafta 6", Color.FromArgb(226, 232, 240), RenkMetinKoyu, 115, 36);
+            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev6());
+            pnlNavButonlar.Controls.Add(btnOnceki);
 
             Label lblRozet = new Label
             {

@@ -759,8 +759,10 @@ namespace GoruntuIsleme
 
                 bool agacRengi = yesilOran >= 0.42;
                 bool yerindeSalinim = gozlemSay >= 4 && yerDegis < 9.0;
+                // Yeşil kıyafetli yürüyen insanı elememek için renk kriterini salınım/yer değiştirme ile birlikte değerlendir
+                bool agacYapragi = agacRengi && (gozlemSay < 4 || yerDegis < 18.0);
                 bool insanFormu = b.PikselSayisi >= minInsanAlani && enBoy >= 1.15 && enBoy <= 4.5 && doluluk >= 0.35;
-                bool insanMi = insanFormu && !agacRengi && !yerindeSalinim;
+                bool insanMi = insanFormu && !agacYapragi && !yerindeSalinim;
 
                 string neden = insanMi
                     ? "İnsan"

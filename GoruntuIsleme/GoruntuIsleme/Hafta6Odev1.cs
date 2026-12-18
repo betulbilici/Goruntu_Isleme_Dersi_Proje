@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -23,9 +23,14 @@ namespace GoruntuIsleme
             NetlestirVeKarsilastir();
         }
 
+        private void btnOncekiHafta_Click(object sender, EventArgs e)
+        {
+            FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev8());
+        }
+
         private void btnAnaMenu_Click(object sender, EventArgs e)
         {
-            FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            FormGezintiYardimcisi.AnaFormaDon(this);
         }
 
         private void btnSonrakiOdev_Click(object sender, EventArgs e)

@@ -31,8 +31,6 @@ namespace GoruntuIsleme
                 ozelMaske?.Dispose();
                 foreach (PictureBox p in new[] { picOn, picArka, picMaske, picAnd, picTersAnd, picSonuc })
                     ResimAta(p, null);
-                if (e.CloseReason == CloseReason.UserClosing)
-                    Application.Exit();
             };
         }
 

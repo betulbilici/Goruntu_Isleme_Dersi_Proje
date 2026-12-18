@@ -55,7 +55,7 @@ namespace GoruntuIsleme
             Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
                 this,
                 "Hafta 9 - Ödev 3 | İki Resmi Ölçekli Toplama (Manuel Sürgü, Otomatik Oran & Normalizasyon)",
-                "< Ödev 2", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev2()),
+                "< Araştırma 2", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Arastirma2()),
                 "Ödev 4 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev4()),
                 false,
                 "HAFTA 9 • ÖDEV 3");
@@ -264,7 +264,8 @@ namespace GoruntuIsleme
                 Text = "Yöntemlerin Karşılaştırması\n\n" +
                        "• Manuel Ölçekleme (a): Sağdaki sürgülerle koyu resim daha büyük, açık resim daha küçük katsayıyla çarpılıp beyazlama olmadan eşit görünürlük sağlanır.\n\n" +
                        "• Otomatik Dengeli Oran (b): Ortalama parlaklığa göre iki görüntüyü ~64'er katkıya ölçekleyip P98 tavanıyla taşmayı önler.\n\n" +
-                       "• Normalizasyon (c): 255 üzerini aşağı ölçekler ancak koyu görüntü zayıf kalır."
+                       "• Normalizasyon (c): [minHam..maxHam] aralığını [0..255]'e çeker ancak dinamik aralık daraldığı için koyu görüntü zayıf kalır.\n\n" +
+                       "• Sonuç (d): En uygun toplama yöntemleri b) Otomatik Dengeli (ve doğru ayarlanmış a) Manuel) yöntemleridir."
             };
             kartKarsilastirma.Controls.Add(lblKarsilastirma);
             tbl.Controls.Add(kartKarsilastirma, 2, 1);
@@ -436,6 +437,7 @@ namespace GoruntuIsleme
             int[,] hamG = new int[w, h];
             int[,] hamB = new int[w, h];
             int maxHam = 1;
+            int minHam = int.MaxValue;
 
             for (int y = 0; y < h; y++)
             {
@@ -456,6 +458,9 @@ namespace GoruntuIsleme
                     if (hr > maxHam) maxHam = hr;
                     if (hg > maxHam) maxHam = hg;
                     if (hb > maxHam) maxHam = hb;
+                    if (hr < minHam) minHam = hr;
+                    if (hg < minHam) minHam = hg;
+                    if (hb < minHam) minHam = hb;
                 }
             }
 
@@ -512,14 +517,15 @@ namespace GoruntuIsleme
             sonuc.OtoTasmaYuzdesi = otoTasma;
             sonuc.OtoBeyazlamaYuzdesi = otoBeyaz;
 
+            int aralikHam = Math.Max(1, maxHam - minHam);
             Bitmap normBmp = new Bitmap(w, h);
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
-                    int nr = Math.Clamp((int)Math.Round(hamR[x, y] * 255.0 / maxHam), 0, 255);
-                    int ng = Math.Clamp((int)Math.Round(hamG[x, y] * 255.0 / maxHam), 0, 255);
-                    int nb = Math.Clamp((int)Math.Round(hamB[x, y] * 255.0 / maxHam), 0, 255);
+                    int nr = Math.Clamp((int)Math.Round((hamR[x, y] - minHam) * 255.0 / aralikHam), 0, 255);
+                    int ng = Math.Clamp((int)Math.Round((hamG[x, y] - minHam) * 255.0 / aralikHam), 0, 255);
+                    int nb = Math.Clamp((int)Math.Round((hamB[x, y] - minHam) * 255.0 / aralikHam), 0, 255);
                     normBmp.SetPixel(x, y, Color.FromArgb(nr, ng, nb));
                 }
             }
