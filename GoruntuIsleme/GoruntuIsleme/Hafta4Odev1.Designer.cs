@@ -1,4 +1,4 @@
-﻿namespace GoruntuIsleme
+namespace GoruntuIsleme
 {
     partial class Hafta4Odev1
     {
@@ -16,7 +16,9 @@
         private System.Windows.Forms.Panel pnlUst;
         private System.Windows.Forms.Label lblRozet;
         private System.Windows.Forms.Label lblBaslik;
+        private System.Windows.Forms.Button btnOncekiHafta;
         private System.Windows.Forms.Button btnAnaMenu;
+        private System.Windows.Forms.Button btnSonrakiHafta;
         private System.Windows.Forms.Panel pnlSag;
         private System.Windows.Forms.Label lblKontrolBaslik;
         private System.Windows.Forms.Button btnResimYukle;
@@ -48,7 +50,9 @@
             this.pnlUst = new System.Windows.Forms.Panel();
             this.lblRozet = new System.Windows.Forms.Label();
             this.lblBaslik = new System.Windows.Forms.Label();
+            this.btnOncekiHafta = new System.Windows.Forms.Button();
             this.btnAnaMenu = new System.Windows.Forms.Button();
+            this.btnSonrakiHafta = new System.Windows.Forms.Button();
             this.pnlSag = new System.Windows.Forms.Panel();
             this.lblKontrolBaslik = new System.Windows.Forms.Label();
             this.btnResimYukle = new System.Windows.Forms.Button();
@@ -112,6 +116,20 @@
             this.lblBaslik.Size = new System.Drawing.Size(440, 25);
             this.lblBaslik.Text = "Perspektif Alanı Mouse ile Seçme ve Düzeltme";
 
+            this.btnOncekiHafta.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnOncekiHafta.BackColor = System.Drawing.Color.White;
+            this.btnOncekiHafta.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnOncekiHafta.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(203, 213, 225);
+            this.btnOncekiHafta.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnOncekiHafta.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnOncekiHafta.ForeColor = System.Drawing.Color.FromArgb(51, 65, 85);
+            this.btnOncekiHafta.Location = new System.Drawing.Point(910, 14);
+            this.btnOncekiHafta.Name = "btnOncekiHafta";
+            this.btnOncekiHafta.Size = new System.Drawing.Size(110, 34);
+            this.btnOncekiHafta.Text = "← Hafta 3";
+            this.btnOncekiHafta.UseVisualStyleBackColor = false;
+            this.btnOncekiHafta.Click += new System.EventHandler(this.btnOncekiHafta_Click);
+
             this.btnAnaMenu.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnAnaMenu.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             this.btnAnaMenu.Cursor = System.Windows.Forms.Cursors.Hand;
@@ -119,16 +137,32 @@
             this.btnAnaMenu.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.btnAnaMenu.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
             this.btnAnaMenu.ForeColor = System.Drawing.Color.FromArgb(30, 64, 175);
-            this.btnAnaMenu.Location = new System.Drawing.Point(1145, 14);
+            this.btnAnaMenu.Location = new System.Drawing.Point(1030, 14);
             this.btnAnaMenu.Name = "btnAnaMenu";
-            this.btnAnaMenu.Size = new System.Drawing.Size(110, 34);
+            this.btnAnaMenu.Size = new System.Drawing.Size(105, 34);
             this.btnAnaMenu.Text = "Ana Menü";
             this.btnAnaMenu.UseVisualStyleBackColor = false;
             this.btnAnaMenu.Click += new System.EventHandler(this.btnAnaMenu_Click);
 
+            this.btnSonrakiHafta.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnSonrakiHafta.BackColor = System.Drawing.Color.FromArgb(0, 153, 229);
+            this.btnSonrakiHafta.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSonrakiHafta.FlatAppearance.BorderSize = 0;
+            this.btnSonrakiHafta.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSonrakiHafta.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnSonrakiHafta.ForeColor = System.Drawing.Color.White;
+            this.btnSonrakiHafta.Location = new System.Drawing.Point(1145, 14);
+            this.btnSonrakiHafta.Name = "btnSonrakiHafta";
+            this.btnSonrakiHafta.Size = new System.Drawing.Size(110, 34);
+            this.btnSonrakiHafta.Text = "Hafta 5 →";
+            this.btnSonrakiHafta.UseVisualStyleBackColor = false;
+            this.btnSonrakiHafta.Click += new System.EventHandler(this.btnSonrakiHafta_Click);
+
             this.pnlUst.Controls.Add(this.lblRozet);
             this.pnlUst.Controls.Add(this.lblBaslik);
+            this.pnlUst.Controls.Add(this.btnOncekiHafta);
             this.pnlUst.Controls.Add(this.btnAnaMenu);
+            this.pnlUst.Controls.Add(this.btnSonrakiHafta);
 
             // Sağ Kontrol Paneli
             this.pnlSag.BackColor = System.Drawing.Color.White;

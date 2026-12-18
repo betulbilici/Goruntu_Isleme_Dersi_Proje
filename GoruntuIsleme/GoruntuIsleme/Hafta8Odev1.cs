@@ -50,7 +50,7 @@ namespace GoruntuIsleme
             Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
                 this,
                 "Hafta 8 - Ödev 1 | Ceviz ve Fındık Tanıma ve Sayma Sistemi",
-                null, null,
+                "< Hafta 7", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev6()),
                 "Ödev 2 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta8Odev2()));
 
             Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 300);

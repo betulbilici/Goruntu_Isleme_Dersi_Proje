@@ -24,13 +24,13 @@ namespace GoruntuIsleme
     public class Hafta9Odev2 : Form
     {
         private PictureBox picBelge, picArkaPlan, picFark, picSonuc;
-        private ModernSurgu trkEsik;
+        private ModernSurgu trkEsik, trkGamma;
         private ModernHapRozet rozetBelge, rozetArka, rozetFark, rozetSonuc;
         private CheckBox chkOtomatikArkaPlan;
         private ComboBox cmbCiktiModu;
         private TextBox txtKameraKaynak;
         private ModernHapButon btnKamera, btnArkaPlanYakala;
-        private Label lblAltAnaliz;
+        private Label lblAltAnaliz, lblGamma;
 
         private Bitmap belgeResmi;
         private Bitmap arkaPlanResmi;
@@ -70,7 +70,7 @@ namespace GoruntuIsleme
                 this,
                 "Hafta 9 - Ödev 2 | Gölgeli Kağıttan Arka Plan Çıkarma ile Yazı ve Resim Okuma",
                 "< Ödev 1", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev1()); },
-                "Ödev 3 >", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev3()); },
+                "Araştırma 2 >", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Arastirma2()); },
                 false,
                 "HAFTA 9 • ÖDEV 2");
 
@@ -191,6 +191,32 @@ namespace GoruntuIsleme
             chkOtomatikArkaPlan.CheckedChanged += (s, e) => { if (!programatikDegisim) Uygula(); };
             y += 42;
 
+            lblGamma = new Label
+            {
+                Text = "Araştırma 1 • Gamma Ön İyileştirme: γ = 1,00",
+                Location = new Point(x, y),
+                Size = new Size(w, 16),
+                Font = new Font("Segoe UI", 8.2f, FontStyle.Bold),
+                ForeColor = FormGezintiYardimcisi.KoyuMaviYazi
+            };
+            y += 18;
+
+            trkGamma = new ModernSurgu
+            {
+                Location = new Point(x, y),
+                Width = w,
+                Minimum = 40,
+                Maximum = 300,
+                Value = 100
+            };
+            trkGamma.Scroll += (s, e) =>
+            {
+                double g = trkGamma.Value / 100.0;
+                lblGamma.Text = $"Araştırma 1 • Gamma Ön İyileştirme: γ = {g:0.00}";
+                if (!programatikDegisim) Uygula();
+            };
+            y += 32;
+
             ModernKartPanel kartBilgi = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
                 new Point(x, y), new Size(w, 186), out Label lblBilgi);
             kartBilgi.Margin = new Padding(0, 0, 0, 14);
@@ -203,7 +229,7 @@ namespace GoruntuIsleme
             {
                 lblKameraBaslik, lblKaynakIpucu, txtKameraKaynak, btnKamera, btnArkaPlanYakala,
                 lblKaynak, btnBelgeSec, btnArkaPlanSec, btnOrnek1, btnOrnek2, btnTemizle,
-                lblMod, cmbCiktiModu, chkOtomatikArkaPlan, kartBilgi
+                lblMod, cmbCiktiModu, chkOtomatikArkaPlan, lblGamma, trkGamma, kartBilgi
             });
 
             rozetBelge = new ModernHapRozet();
@@ -498,7 +524,8 @@ namespace GoruntuIsleme
                 kullanilacakArka,
                 otomatikHesapla,
                 trkEsik.Value,
-                ciktiModu);
+                ciktiModu,
+                trkGamma.Value / 100.0);
 
             ResmiAta(picArkaPlan, sonuc.KullanilanArkaPlan);
             ResmiAta(picFark, sonuc.FarkResmi);
@@ -619,7 +646,8 @@ namespace GoruntuIsleme
             Bitmap arkaPlan,
             bool otomatikArkaPlanTahmin,
             int esikDegeri,
-            BelgeCiktiModu ciktiModu)
+            BelgeCiktiModu ciktiModu,
+            double gamma = 1.0)
         {
             BelgeOkumaSonucu sonuc = new BelgeOkumaSonucu();
             if (belge == null) return sonuc;
@@ -633,6 +661,16 @@ namespace GoruntuIsleme
             int maksFark = 0;
             Bitmap kullanilanArka;
 
+            bool gammaAktif = Math.Abs(gamma - 1.0) > 0.01;
+            byte[] gammaLut = null;
+            if (gammaAktif)
+            {
+                double gVal = Math.Clamp(gamma, 0.2, 3.5);
+                gammaLut = new byte[256];
+                for (int i = 0; i < 256; i++)
+                    gammaLut[i] = (byte)Math.Clamp((int)Math.Round(255.0 * Math.Pow(i / 255.0, 1.0 / gVal)), 0, 255);
+            }
+
             if (otomatikArkaPlanTahmin || arkaPlan == null)
             {
                 Color[,] belgeRenk = new Color[w, h];
@@ -642,6 +680,8 @@ namespace GoruntuIsleme
                     for (int x = 0; x < w; x++)
                     {
                         Color cb = belge.GetPixel(x, y);
+                        if (gammaAktif)
+                            cb = Color.FromArgb(gammaLut[cb.R], gammaLut[cb.G], gammaLut[cb.B]);
                         belgeRenk[x, y] = cb;
                         griBelge[x, y] = (byte)((cb.R + cb.G + cb.B) / 3);
                     }
@@ -673,6 +713,11 @@ namespace GoruntuIsleme
                     {
                         Color cb = belge.GetPixel(x, y);
                         Color ca = kullanilanArka.GetPixel(x, y);
+                        if (gammaAktif)
+                        {
+                            cb = Color.FromArgb(gammaLut[cb.R], gammaLut[cb.G], gammaLut[cb.B]);
+                            ca = Color.FromArgb(gammaLut[ca.R], gammaLut[ca.G], gammaLut[ca.B]);
+                        }
                         int griBelge = (cb.R + cb.G + cb.B) / 3;
                         int griArka = (ca.R + ca.G + ca.B) / 3;
                         SonucPikselYaz(cb, ca.R, ca.G, ca.B, griBelge, griArka,

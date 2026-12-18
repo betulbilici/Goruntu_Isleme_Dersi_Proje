@@ -167,7 +167,7 @@ namespace GoruntuIsleme
                 this,
                 "Hafta 9 - Ödev 6 | Sallanan Ağaç & Yürüyen İnsan Ayrımı ile Artikel (+) Takibi",
                 "< Ödev 5", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev5()); },
-                "Ana Menü >", () => { AkisiDurdur(); FormGezintiYardimcisi.AnaFormaDon(this); },
+               "Ödev 7 >", () => { AkisiDurdur(); FormGezintiYardimcisi.FormGecisYap(this, new Hafta9Odev7()); },
                 sonrakiYesil: false,
                 haftaRozetMetni: "HAFTA 9 • ÖDEV 6");
 
@@ -759,8 +759,10 @@ namespace GoruntuIsleme
 
                 bool agacRengi = yesilOran >= 0.42;
                 bool yerindeSalinim = gozlemSay >= 4 && yerDegis < 9.0;
+                // Yeşil kıyafetli yürüyen insanı elememek için renk kriterini salınım/yer değiştirme ile birlikte değerlendir
+                bool agacYapragi = agacRengi && (gozlemSay < 4 || yerDegis < 18.0);
                 bool insanFormu = b.PikselSayisi >= minInsanAlani && enBoy >= 1.15 && enBoy <= 4.5 && doluluk >= 0.35;
-                bool insanMi = insanFormu && !agacRengi && !yerindeSalinim;
+                bool insanMi = insanFormu && !agacYapragi && !yerindeSalinim;
 
                 string neden = insanMi
                     ? "İnsan"

@@ -15,18 +15,21 @@ namespace GoruntuIsleme
         /// </summary>
         public static Bitmap OrnekGorselYukle(string dosyaAdi)
         {
-            string[] olasiYollar = new[]
+            string taban = AppDomain.CurrentDomain.BaseDirectory;
+            string ciktiYolu = System.IO.Path.Combine(taban, "OrnekGorseller", dosyaAdi);
+            if (System.IO.File.Exists(ciktiYolu))
             {
-                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "OrnekGorseller", dosyaAdi),
-                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "OrnekGorseller", dosyaAdi),
-                System.IO.Path.Combine(@"C:\Users\LENOVO\Desktop\GoruntuIsleme\GoruntuIsleme\GoruntuIsleme\OrnekGorseller", dosyaAdi)
-            };
+                using Bitmap gecici = new Bitmap(ciktiYolu);
+                return new Bitmap(gecici);
+            }
 
-            foreach (string yol in olasiYollar)
+            var dizin = new System.IO.DirectoryInfo(taban);
+            for (int i = 0; i < 5 && dizin != null; i++, dizin = dizin.Parent)
             {
-                if (System.IO.File.Exists(yol))
+                string aday = System.IO.Path.Combine(dizin.FullName, "OrnekGorseller", dosyaAdi);
+                if (System.IO.File.Exists(aday))
                 {
-                    using Bitmap gecici = new Bitmap(yol);
+                    using Bitmap gecici = new Bitmap(aday);
                     return new Bitmap(gecici);
                 }
             }
