@@ -10,6 +10,7 @@ namespace GoruntuIsleme
     {
         public Bitmap SabitParlaklikResmi { get; set; }
         public Bitmap NormalizeResmi { get; set; }
+        public Bitmap GammaResmi { get; set; }
         public int MinR { get; set; }
         public int MaxR { get; set; }
         public int MinG { get; set; }
@@ -34,9 +35,9 @@ namespace GoruntuIsleme
             OrnekVideoSimulasyonu
         }
 
-        private PictureBox picGiris, picSabitParlaklik, picNormalize;
-        private ModernSurgu trkSabit, trkAltSinir;
-        private ModernHapRozet rozetGiris, rozetSabit, rozetNorm;
+        private PictureBox picGiris, picSabitParlaklik, picNormalize, picGamma;
+        private ModernSurgu trkSabit, trkAltSinir, trkGamma;
+        private ModernHapRozet rozetGiris, rozetSabit, rozetNorm, rozetGamma;
         private ModernHapButon btnKamera, btnSimulasyon, btnDuraklat;
         private Label lblGirisAralik, lblR, lblG, lblB, lblCozunurluk;
 
@@ -212,6 +213,14 @@ namespace GoruntuIsleme
                 Uygula();
             };
 
+            Panel pnlGammaKontrol = FormGezintiYardimcisi.KartAltSurguPaneliOlustur(
+                "Araştırma 1: Gamma (γ)", "0,20 – 3,50", 20, 350, 220, out trkGamma, out _);
+            trkGamma.Scroll += (s, e) =>
+            {
+                rozetGamma.MetinGuncelle($"γ = {trkGamma.Value / 100.0:0.00}");
+                Uygula();
+            };
+
             rozetGiris = new ModernHapRozet();
             rozetGiris.MetinGuncelle("Fotoğraf");
 
@@ -221,19 +230,22 @@ namespace GoruntuIsleme
             rozetNorm = new ModernHapRozet();
             rozetNorm.MetinGuncelle("Min: 100");
 
+            rozetGamma = new ModernHapRozet();
+            rozetGamma.MetinGuncelle("γ = 2,20");
+
             TableLayoutPanel tbl = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                Padding = new Padding(14),
-                ColumnCount = 3,
-                RowCount = 2,
+                Padding = new Padding(12),
+                ColumnCount = 2,
+                RowCount = 3,
                 BackColor = FormGezintiYardimcisi.TemaZemin
             };
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
-            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
-            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 87f));
-            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 13f));
+            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            tbl.RowStyles.Add(new RowStyle(SizeType.Absolute, 66f));
 
             Color gorselZemin = Color.FromArgb(11, 19, 30);
             picGiris = FormGezintiYardimcisi.KartliPictureBoxOlustur(
@@ -243,15 +255,18 @@ namespace GoruntuIsleme
                 tbl, 1, 0, "1a: Sabit Parlaklık Ekleme", Color.FromArgb(42, 52, 65), pnlSabitKontrol, rozetSabit);
 
             picNormalize = FormGezintiYardimcisi.KartliPictureBoxOlustur(
-                tbl, 2, 0, "1b: Dinamik Normalize [Alt..255]", Color.FromArgb(86, 99, 112), pnlNormKontrol, rozetNorm);
+                tbl, 0, 1, "1b: Dinamik Normalize [Alt..255]", Color.FromArgb(86, 99, 112), pnlNormKontrol, rozetNorm);
+
+            picGamma = FormGezintiYardimcisi.KartliPictureBoxOlustur(
+                tbl, 1, 1, "Araştırma 1: Gamma Düzeltmesi", Color.FromArgb(24, 34, 48), pnlGammaKontrol, rozetGamma);
 
             ModernKartPanel kartAciklama = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
-                "1a: Piksele sabit değer ekleyerek gündüz gibi aydınlatır. 1b: En küçük değeri [Alt Sınır]'a, en büyüğü 255'e normalize eder. (Not: Görünür ışık yükseltmedir, kızılötesi termal kamera değildir.)",
+                "1a: Sabit değer ekler. 1b: Renk dengesini koruyarak ortak [min..max] aralığını [Alt..255]'e gerer. Gamma: 255·(I/255)^(1/γ) ile karanlık ayrıntıları açar.",
                 out _,
-                "Gece Görüş");
+                "Gece Görüş + Gamma");
 
-            tbl.Controls.Add(kartAciklama, 0, 1);
-            tbl.SetColumnSpan(kartAciklama, 3);
+            tbl.Controls.Add(kartAciklama, 0, 2);
+            tbl.SetColumnSpan(kartAciklama, 2);
 
             Controls.Add(tbl);
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tbl);
@@ -387,6 +402,7 @@ namespace GoruntuIsleme
             ResmiAta(picGiris, null);
             ResmiAta(picSabitParlaklik, null);
             ResmiAta(picNormalize, null);
+            ResmiAta(picGamma, null);
 
             rozetGiris.MetinGuncelle("Boş");
             lblGirisAralik.Text = "Parlaklık aralığı: -";
@@ -485,9 +501,10 @@ namespace GoruntuIsleme
         {
             if (orijinalResim == null) return;
 
-            GeceGorusSonucu sonuc = GeceGorusUygula(orijinalResim, trkSabit.Value, trkAltSinir.Value);
+            GeceGorusSonucu sonuc = GeceGorusUygula(orijinalResim, trkSabit.Value, trkAltSinir.Value, trkGamma.Value / 100.0);
             ResmiAta(picSabitParlaklik, sonuc.SabitParlaklikResmi);
             ResmiAta(picNormalize, sonuc.NormalizeResmi);
+            ResmiAta(picGamma, sonuc.GammaResmi);
 
             int genelMin = Math.Min(sonuc.MinR, Math.Min(sonuc.MinG, sonuc.MinB));
             int genelMax = Math.Max(sonuc.MaxR, Math.Max(sonuc.MaxG, sonuc.MaxB));
@@ -507,15 +524,20 @@ namespace GoruntuIsleme
             onceki?.Dispose();
         }
 
-        public static GeceGorusSonucu GeceGorusUygula(Bitmap giris, int sabitDeger, int altSinir)
+        public static GeceGorusSonucu GeceGorusUygula(Bitmap giris, int sabitDeger, int altSinir, double gamma = 2.2)
         {
             GeceGorusSonucu sonuc = new GeceGorusSonucu();
             if (giris == null) return sonuc;
 
             int sabit = Math.Clamp(sabitDeger, 0, 255);
             int hedefAlt = Math.Clamp(altSinir, 0, 250);
+            double gVal = Math.Clamp(gamma, 0.2, 3.5);
             int w = giris.Width;
             int h = giris.Height;
+
+            byte[] gammaLut = new byte[256];
+            for (int i = 0; i < 256; i++)
+                gammaLut[i] = (byte)Math.Clamp((int)Math.Round(255.0 * Math.Pow(i / 255.0, 1.0 / gVal)), 0, 255);
 
             byte[,] rDizi = new byte[w, h];
             byte[,] gDizi = new byte[w, h];
@@ -523,6 +545,7 @@ namespace GoruntuIsleme
 
             Bitmap sabitBmp = new Bitmap(w, h);
             Bitmap normBmp = new Bitmap(w, h);
+            Bitmap gammaBmp = new Bitmap(w, h);
 
             int minR = 255, maxR = 0;
             int minG = 255, maxG = 0;
@@ -546,12 +569,14 @@ namespace GoruntuIsleme
                     int sg = Math.Min(255, g + sabit);
                     int sb = Math.Min(255, b + sabit);
                     sabitBmp.SetPixel(x, y, Color.FromArgb(sr, sg, sb));
+                    gammaBmp.SetPixel(x, y, Color.FromArgb(gammaLut[r], gammaLut[g], gammaLut[b]));
                 }
             }
 
-            int farkR = maxR - minR;
-            int farkG = maxG - minG;
-            int farkB = maxB - minB;
+            // Renk oranlarını korumak için üç kanal ortak [genelMin, genelMax] aralığıyla ölçeklenir (W9 s. 51).
+            int genelMin = Math.Min(minR, Math.Min(minG, minB));
+            int genelMax = Math.Max(maxR, Math.Max(maxG, maxB));
+            int genelFark = genelMax - genelMin;
             double aralikHedef = 255.0 - hedefAlt;
 
             int nMinR = 255, nMaxR = 0;
@@ -562,15 +587,15 @@ namespace GoruntuIsleme
             {
                 for (int x = 0; x < w; x++)
                 {
-                    int nr = farkR == 0
+                    int nr = genelFark == 0
                         ? hedefAlt
-                        : (int)Math.Round(hedefAlt + (rDizi[x, y] - minR) * aralikHedef / farkR);
-                    int ng = farkG == 0
+                        : (int)Math.Round(hedefAlt + (rDizi[x, y] - genelMin) * aralikHedef / genelFark);
+                    int ng = genelFark == 0
                         ? hedefAlt
-                        : (int)Math.Round(hedefAlt + (gDizi[x, y] - minG) * aralikHedef / farkG);
-                    int nb = farkB == 0
+                        : (int)Math.Round(hedefAlt + (gDizi[x, y] - genelMin) * aralikHedef / genelFark);
+                    int nb = genelFark == 0
                         ? hedefAlt
-                        : (int)Math.Round(hedefAlt + (bDizi[x, y] - minB) * aralikHedef / farkB);
+                        : (int)Math.Round(hedefAlt + (bDizi[x, y] - genelMin) * aralikHedef / genelFark);
 
                     nr = Math.Clamp(nr, 0, 255);
                     ng = Math.Clamp(ng, 0, 255);
@@ -586,6 +611,7 @@ namespace GoruntuIsleme
 
             sonuc.SabitParlaklikResmi = sabitBmp;
             sonuc.NormalizeResmi = normBmp;
+            sonuc.GammaResmi = gammaBmp;
             sonuc.MinR = minR; sonuc.MaxR = maxR;
             sonuc.MinG = minG; sonuc.MaxG = maxG;
             sonuc.MinB = minB; sonuc.MaxB = maxB;

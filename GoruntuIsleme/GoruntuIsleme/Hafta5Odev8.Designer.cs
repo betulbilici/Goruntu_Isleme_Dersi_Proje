@@ -1,4 +1,4 @@
-﻿namespace GoruntuIsleme
+namespace GoruntuIsleme
 {
     partial class Hafta5Odev8
     {
@@ -127,7 +127,7 @@
             this.btnAnaMenu.UseVisualStyleBackColor = false;
             this.btnAnaMenu.Click += new System.EventHandler(this.btnAnaMenu_Click);
 
-            this.btnBasadon.BackColor = System.Drawing.Color.FromArgb(22, 163, 74);
+            this.btnBasadon.BackColor = System.Drawing.Color.FromArgb(0, 153, 229);
             this.btnBasadon.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnBasadon.FlatAppearance.BorderSize = 0;
             this.btnBasadon.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
@@ -135,7 +135,7 @@
             this.btnBasadon.ForeColor = System.Drawing.Color.White;
             this.btnBasadon.Location = new System.Drawing.Point(1136, 14);
             this.btnBasadon.Size = new System.Drawing.Size(120, 34);
-            this.btnBasadon.Text = "↺ Ödev 1'e Dön";
+            this.btnBasadon.Text = "Hafta 6 →";
             this.btnBasadon.UseVisualStyleBackColor = false;
             this.btnBasadon.Click += new System.EventHandler(this.btnBasadon_Click);
 

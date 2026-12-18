@@ -7,6 +7,7 @@ namespace GoruntuIsleme
     public partial class Form1 : Form
     {
         private readonly LinkLabel[] _haftaLinkleri;
+        private readonly Button[] _altMenuButonlari = new Button[10];
 
         public Form1()
         {
@@ -71,6 +72,32 @@ namespace GoruntuIsleme
 
                 lnk.Click -= HaftaLinki_Click;
                 lnk.Click += HaftaLinki_Click;
+
+                if (_altMenuButonlari[i] == null)
+                {
+                    int haftaNo = i + 1;
+                    Button btnOk = new Button
+                    {
+                        Text = "▾",
+                        Tag = haftaNo,
+                        Size = new Size(34, 34),
+                        FlatStyle = FlatStyle.Flat,
+                        BackColor = normalZemin,
+                        ForeColor = normalYazi,
+                        Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+                        Cursor = Cursors.Hand
+                    };
+                    btnOk.FlatAppearance.BorderSize = 0;
+                    btnOk.MouseEnter += (s, ev) => { btnOk.BackColor = hoverZemin; btnOk.ForeColor = hoverYazi; };
+                    btnOk.MouseLeave += (s, ev) => { btnOk.BackColor = normalZemin; btnOk.ForeColor = normalYazi; };
+                    btnOk.Click += (s, ev) =>
+                    {
+                        ContextMenuStrip menu = FormGezintiYardimcisi.HaftaOdevMenusuOlustur(this, haftaNo);
+                        menu.Show(btnOk, new Point(0, btnOk.Height + 2));
+                    };
+                    Controls.Add(btnOk);
+                    _altMenuButonlari[i] = btnOk;
+                }
             }
 
             MenuyuHizala();
@@ -108,7 +135,8 @@ namespace GoruntuIsleme
             if (aktifAdet == 0) return;
 
             int sagKenarPayi = Math.Max(28, (int)(this.ClientSize.Width * 0.025));
-            int genislik = _haftaLinkleri[0]?.Width ?? 168;
+            int okGenislik = 36;
+            int genislik = (_haftaLinkleri[0]?.Width ?? 168) + okGenislik;
             int baslangicX = Math.Max(16, this.ClientSize.Width - genislik - sagKenarPayi);
 
             int uygunDikeyAlan = Math.Max(360, this.ClientSize.Height - 160);
@@ -120,7 +148,10 @@ namespace GoruntuIsleme
             {
                 if (_haftaLinkleri[i] != null)
                 {
-                    _haftaLinkleri[i].Location = new Point(baslangicX, baslangicY + (i * aralikY));
+                    int y = baslangicY + (i * aralikY);
+                    _haftaLinkleri[i].Location = new Point(baslangicX, y);
+                    if (_altMenuButonlari[i] != null)
+                        _altMenuButonlari[i].Location = new Point(_haftaLinkleri[i].Right + 2, y);
                 }
             }
         }

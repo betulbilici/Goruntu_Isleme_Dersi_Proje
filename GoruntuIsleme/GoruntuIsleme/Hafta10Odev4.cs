@@ -30,8 +30,6 @@ namespace GoruntuIsleme
                 kaynak?.Dispose();
                 foreach (PictureBox p in new[] { picGiris, picSol, picSag, picDoyurma })
                     ResimAta(p, null);
-                if (e.CloseReason == CloseReason.UserClosing)
-                    Application.Exit();
             };
         }
 

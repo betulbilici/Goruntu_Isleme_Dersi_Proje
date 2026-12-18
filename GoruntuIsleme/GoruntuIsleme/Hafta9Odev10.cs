@@ -34,8 +34,6 @@ namespace GoruntuIsleme
             FormClosed += (s, e) =>
             {
                 Temizle();
-                if (e.CloseReason == CloseReason.UserClosing)
-                    Application.Exit();
             };
             SimulasyonuBaslat();
         }

@@ -1,4 +1,4 @@
-﻿namespace GoruntuIsleme
+namespace GoruntuIsleme
 {
     partial class Hafta6Odev1
     {
@@ -16,6 +16,7 @@
         private System.Windows.Forms.Panel pnlUst;
         private System.Windows.Forms.Label lblRozet;
         private System.Windows.Forms.Label lblBaslik;
+        private System.Windows.Forms.Button btnOncekiHafta;
         private System.Windows.Forms.Button btnAnaMenu;
         private System.Windows.Forms.Button btnSonrakiOdev;
         private System.Windows.Forms.Panel pnlSag;
@@ -56,6 +57,7 @@
             this.pnlUst = new System.Windows.Forms.Panel();
             this.lblRozet = new System.Windows.Forms.Label();
             this.lblBaslik = new System.Windows.Forms.Label();
+            this.btnOncekiHafta = new System.Windows.Forms.Button();
             this.btnAnaMenu = new System.Windows.Forms.Button();
             this.btnSonrakiOdev = new System.Windows.Forms.Button();
             this.pnlSag = new System.Windows.Forms.Panel();
@@ -126,6 +128,20 @@
             this.lblBaslik.Location = new System.Drawing.Point(160, 18);
             this.lblBaslik.Text = "Unsharp Masking: Mean, Median ve Gauss ile Netleştirme";
 
+            this.btnOncekiHafta.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
+            this.btnOncekiHafta.BackColor = System.Drawing.Color.White;
+            this.btnOncekiHafta.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnOncekiHafta.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(203, 213, 225);
+            this.btnOncekiHafta.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnOncekiHafta.Font = new System.Drawing.Font("Segoe UI", 9.5F, System.Drawing.FontStyle.Bold);
+            this.btnOncekiHafta.ForeColor = System.Drawing.Color.FromArgb(51, 65, 85);
+            this.btnOncekiHafta.Location = new System.Drawing.Point(910, 14);
+            this.btnOncekiHafta.Size = new System.Drawing.Size(110, 34);
+            this.btnOncekiHafta.Text = "← Hafta 5";
+            this.btnOncekiHafta.UseVisualStyleBackColor = false;
+            this.btnOncekiHafta.Click += new System.EventHandler(this.btnOncekiHafta_Click);
+
+            this.btnAnaMenu.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnAnaMenu.BackColor = System.Drawing.Color.FromArgb(241, 245, 249);
             this.btnAnaMenu.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnAnaMenu.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(203, 213, 225);
@@ -138,6 +154,7 @@
             this.btnAnaMenu.UseVisualStyleBackColor = false;
             this.btnAnaMenu.Click += new System.EventHandler(this.btnAnaMenu_Click);
 
+            this.btnSonrakiOdev.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
             this.btnSonrakiOdev.BackColor = System.Drawing.Color.FromArgb(0, 153, 229);
             this.btnSonrakiOdev.Cursor = System.Windows.Forms.Cursors.Hand;
             this.btnSonrakiOdev.FlatAppearance.BorderSize = 0;
@@ -152,6 +169,7 @@
 
             this.pnlUst.Controls.Add(this.lblRozet);
             this.pnlUst.Controls.Add(this.lblBaslik);
+            this.pnlUst.Controls.Add(this.btnOncekiHafta);
             this.pnlUst.Controls.Add(this.btnAnaMenu);
             this.pnlUst.Controls.Add(this.btnSonrakiOdev);
 

@@ -35,9 +35,6 @@ namespace GoruntuIsleme
             FormClosed += (s, e) =>
             {
                 KaynaklariTemizle();
-                // X uygulamayı kapatır; gezinme düğmeleri mevcut ortak yardımcıyı kullanır.
-                if (e.CloseReason == CloseReason.UserClosing)
-                    Application.Exit();
             };
             SimulasyonuBaslat();
         }

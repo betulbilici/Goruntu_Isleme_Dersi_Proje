@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
@@ -16,9 +16,19 @@ namespace GoruntuIsleme
             InitializeComponent();
         }
 
+        private void btnOncekiHafta_Click(object sender, EventArgs e)
+        {
+            FormGezintiYardimcisi.FormGecisYap(this, new Hafta3Odev13());
+        }
+
         private void btnAnaMenu_Click(object sender, EventArgs e)
         {
-            FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            FormGezintiYardimcisi.AnaFormaDon(this);
+        }
+
+        private void btnSonrakiHafta_Click(object sender, EventArgs e)
+        {
+            FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev1());
         }
 
         private void btnResimYukle_Click(object sender, EventArgs e)

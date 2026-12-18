@@ -244,13 +244,14 @@ namespace GoruntuIsleme
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 3,
-                RowCount = 1,
+                RowCount = 2,
                 BackColor = Color.Transparent
             };
             tablo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
             tablo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33F));
             tablo.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34F));
             tablo.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+            tablo.RowStyles.Add(new RowStyle(SizeType.Absolute, 68F));
 
             rozetGiris = new ModernHapRozet { Text = "Giriş" };
             rozetKare = new ModernHapRozet { Text = "9'luk Kare (3×3)" };
@@ -261,9 +262,10 @@ namespace GoruntuIsleme
             picArtiSonuc = FormGezintiYardimcisi.KartliPictureBoxOlustur(tablo, 2, 0, "2. Yöntem: 5'lik Artı (+) Şablon", null, null, rozetArti);
 
             ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur("Analiz: Morfolojik karşılaştırma hazır.", out lblYorum, "Morfoloji");
+            tablo.Controls.Add(altSerit, 0, 1);
+            tablo.SetColumnSpan(altSerit, 3);
 
             pnlOrta.Controls.Add(tablo);
-            pnlOrta.Controls.Add(altSerit);
 
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
