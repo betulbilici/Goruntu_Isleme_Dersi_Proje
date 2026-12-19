@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace GoruntuIsleme
@@ -13,6 +15,7 @@ namespace GoruntuIsleme
         private TrackBar trkKatsayi;
         private Label lblKatsayiDeger;
         private Bitmap _orijinalBitmap;
+        private bool _arayuzHazir;
 
         private readonly Color RenkArkaPlan = Color.FromArgb(244, 247, 251);
         private readonly Color RenkKart = Color.White;
@@ -30,12 +33,13 @@ namespace GoruntuIsleme
             BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
+            FormGezintiYardimcisi.FormuHazirla(this);
             ArayuzuOlustur();
+            VarsayilanGorseliYukleVeCalistir();
         }
 
         private void ArayuzuOlustur()
         {
-            // 1. ÖNCE SAĞ KONTROL PANELİ
             Panel pnlSag = new Panel
             {
                 Dock = DockStyle.Right,
@@ -45,7 +49,6 @@ namespace GoruntuIsleme
             };
             Controls.Add(pnlSag);
 
-            // 2. SONRA ÜST BAŞLIK BARI
             Panel pnlUst = new Panel
             {
                 Dock = DockStyle.Top,
@@ -55,11 +58,10 @@ namespace GoruntuIsleme
             };
             Controls.Add(pnlUst);
 
-            // Sağ üst navigasyon butonları
             FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 270,
+                Width = 420,
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
                 BackColor = Color.Transparent,
@@ -72,13 +74,15 @@ namespace GoruntuIsleme
             btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev4());
             pnlNavButonlar.Controls.Add(btnSonraki);
 
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 125, 36);
-            btnAnaMenu.FlatAppearance.BorderSize = 1;
-            btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
+            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
+            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
             pnlNavButonlar.Controls.Add(btnAnaMenu);
 
-            // Sol üst rozet ve başlık
+            Button btnOnceki = StilButon("← Ödev 2", Color.White, RenkMavi, 115, 36);
+            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev2());
+            pnlNavButonlar.Controls.Add(btnOnceki);
+
             Label lblRozet = new Label
             {
                 Text = "Hafta 6 • Ödev 3",
@@ -101,7 +105,6 @@ namespace GoruntuIsleme
             };
             pnlUst.Controls.Add(lblBaslik);
 
-            // SAĞ KONTROL PANELİ İÇERİĞİ
             Label lblPanelBaslik = new Label
             {
                 Text = "GÖRÜNTÜ VE İŞLEMLER",
@@ -145,7 +148,7 @@ namespace GoruntuIsleme
                 "Median Filtresi + Kenar Ekleme",
                 "Gauss Filtresi + Kenar Ekleme"
             });
-            cmbAlgoritma.SelectedIndex = 0;
+            cmbAlgoritma.SelectedIndex = 3;
             pnlSag.Controls.Add(cmbAlgoritma);
 
             Label lblMatris = new Label { Text = "Bulanıklaştırma Matris Boyutu:", ForeColor = RenkMetinGri, Location = new Point(18, 204), AutoSize = true };
@@ -171,12 +174,36 @@ namespace GoruntuIsleme
                 Minimum = 2,
                 Maximum = 25,
                 Value = 10,
-                TickFrequency = 2
+                TickFrequency = 2,
+                Enabled = true
             };
-            trkKatsayi.Scroll += (s, e) => lblKatsayiDeger.Text = $"Ölçekleme Katsayısı (k): {trkKatsayi.Value / 10.0:F1}";
             pnlSag.Controls.Add(trkKatsayi);
 
-            // SAĞ ALT ANALİZ ÖZETİ KARTI
+            bool matrisModuBaslangic = cmbAlgoritma.SelectedIndex == 0;
+            cmbMatrisBoyut.Enabled = !matrisModuBaslangic;
+
+            cmbAlgoritma.SelectedIndexChanged += (s, e) =>
+            {
+                bool matrisModu = cmbAlgoritma.SelectedIndex == 0;
+                cmbMatrisBoyut.Enabled = !matrisModu;
+                trkKatsayi.Enabled = true;
+                if (_arayuzHazir && _orijinalBitmap != null)
+                    BtnUygula_Click(this, EventArgs.Empty);
+            };
+
+            cmbMatrisBoyut.SelectedIndexChanged += (s, e) =>
+            {
+                if (_arayuzHazir && _orijinalBitmap != null)
+                    BtnUygula_Click(this, EventArgs.Empty);
+            };
+
+            trkKatsayi.ValueChanged += (s, e) =>
+            {
+                lblKatsayiDeger.Text = $"Ölçekleme Katsayısı (k): {trkKatsayi.Value / 10.0:F1}";
+                if (_arayuzHazir && _orijinalBitmap != null)
+                    BtnUygula_Click(this, EventArgs.Empty);
+            };
+
             Panel pnlOzet = new Panel
             {
                 Location = new Point(18, 355),
@@ -210,7 +237,6 @@ namespace GoruntuIsleme
             };
             pnlOzet.Controls.Add(lblOzet);
 
-            // SOL 2x2 GÖRÜNTÜ KARTLARI
             TableLayoutPanel tblKartlar = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -229,6 +255,8 @@ namespace GoruntuIsleme
             tblKartlar.Controls.Add(KartOlustur("Ara Katman (Bulanık / Kenar)", "Hazır", out pbAra, out lblAraDurum), 1, 0);
             tblKartlar.Controls.Add(KartOlustur("Kırpılmış Sonuç (0–255)", "Clamp", out pbKirpilmis, out lblKirpilmisDurum), 0, 1);
             tblKartlar.Controls.Add(KartOlustur("Normalize Edilmiş Sonuç", "Dinamik", out pbNormalize, out lblNormalizeDurum), 1, 1);
+
+            _arayuzHazir = true;
         }
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
@@ -305,27 +333,92 @@ namespace GoruntuIsleme
             return btn;
         }
 
+        private void VarsayilanGorseliYukleVeCalistir()
+        {
+            if (_orijinalBitmap != null) return;
+
+            _orijinalBitmap = VarsayilanTestBitmapOlustur(480, 320);
+            pbOrijinal.Image = _orijinalBitmap;
+            lblBoyut.Text = $"{_orijinalBitmap.Width}×{_orijinalBitmap.Height}";
+
+            BtnUygula_Click(this, EventArgs.Empty);
+        }
+
+        private static Bitmap VarsayilanTestBitmapOlustur(int w, int h)
+        {
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(228, 236, 245));
+
+                using (Pen izgaraKalemi = new Pen(Color.FromArgb(205, 217, 230), 1))
+                {
+                    for (int x = 0; x < w; x += 32)
+                        g.DrawLine(izgaraKalemi, x, 0, x, h);
+                    for (int y = 0; y < h; y += 32)
+                        g.DrawLine(izgaraKalemi, 0, y, w, y);
+                }
+
+                using (Brush daireFirca = new SolidBrush(Color.FromArgb(14, 165, 233)))
+                    g.FillEllipse(daireFirca, 48, 56, 130, 130);
+
+                using (Brush kareFirca = new SolidBrush(Color.FromArgb(26, 54, 93)))
+                    g.FillRectangle(kareFirca, 225, 62, 195, 118);
+
+                using (Pen caprazKalem = new Pen(Color.FromArgb(234, 88, 12), 6))
+                {
+                    g.DrawLine(caprazKalem, 56, 255, 425, 225);
+                    g.DrawLine(caprazKalem, 56, 285, 425, 255);
+                }
+            }
+            return bmp;
+        }
+
         private void BtnFotoSec_Click(object sender, EventArgs e)
         {
             using (OpenFileDialog ofd = new OpenFileDialog { Filter = "Resim Dosyaları|*.jpg;*.jpeg;*.png;*.bmp" })
             {
                 if (ofd.ShowDialog() == DialogResult.OK)
                 {
-                    _orijinalBitmap = new Bitmap(ofd.FileName);
-                    pbOrijinal.Image = _orijinalBitmap;
+                    using (Bitmap gecici = new Bitmap(ofd.FileName))
+                    {
+                        Bitmap yeniOrig = new Bitmap(gecici.Width, gecici.Height, PixelFormat.Format24bppRgb);
+                        using (Graphics g = Graphics.FromImage(yeniOrig))
+                        {
+                            g.DrawImage(gecici, 0, 0, gecici.Width, gecici.Height);
+                        }
+
+                        Image eski = pbOrijinal.Image;
+                        pbOrijinal.Image = yeniOrig;
+                        if (!ReferenceEquals(eski, _orijinalBitmap))
+                            eski?.Dispose();
+                        _orijinalBitmap?.Dispose();
+                        _orijinalBitmap = yeniOrig;
+                    }
+
                     lblBoyut.Text = $"{_orijinalBitmap.Width}×{_orijinalBitmap.Height}";
+                    BtnUygula_Click(this, EventArgs.Empty);
                 }
             }
         }
 
         private void BtnTemizle_Click(object sender, EventArgs e)
         {
-            pbOrijinal.Image = null;
-            pbAra.Image = null;
-            pbKirpilmis.Image = null;
-            pbNormalize.Image = null;
+            GorselAtaVeTemizle(pbOrijinal, null);
+            GorselAtaVeTemizle(pbAra, null);
+            GorselAtaVeTemizle(pbKirpilmis, null);
+            GorselAtaVeTemizle(pbNormalize, null);
+            _orijinalBitmap?.Dispose();
             _orijinalBitmap = null;
             lblBoyut.Text = "0×0";
+            lblAraDurum.Text = "Hazır";
+            lblKirpilmisDurum.Text = "Clamp";
+            lblNormalizeDurum.Text = "Dinamik";
+            lblOzet.Text = "• Ham Min Değeri (a) : -\n" +
+                          "• Ham Max Değeri (b) : -\n" +
+                          "• Hedef Alt Sınır (c) : -\n" +
+                          "• Hedef Üst Sınır (d) : -\n\n" +
+                          "Fotoğraf seçip 'Netleştir' butonuna basın.";
         }
 
         private void BtnUygula_Click(object sender, EventArgs e)
@@ -340,128 +433,204 @@ namespace GoruntuIsleme
             int h = _orijinalBitmap.Height;
             int matrisBoyut = cmbMatrisBoyut.SelectedIndex == 0 ? 3 : (cmbMatrisBoyut.SelectedIndex == 1 ? 5 : 7);
             double k = trkKatsayi.Value / 10.0;
+            string seciliAlgoritmaAdi = cmbAlgoritma.SelectedItem?.ToString() ?? "Çekirdek Matris";
 
-            int[,,] hamSonuc = new int[w, h, 3];
-            Bitmap araBitmap = new Bitmap(w, h);
+            byte[] origBuf = BitmapOku24(_orijinalBitmap, out int stride);
+
+            int origMin = 255, origMax = 0;
+            for (int i = 0; i < origBuf.Length; i += 3)
+            {
+                byte b = origBuf[i];
+                byte g = origBuf[i + 1];
+                byte r = origBuf[i + 2];
+                int minP = Math.Min(r, Math.Min(g, b));
+                int maxP = Math.Max(r, Math.Max(g, b));
+                if (minP < origMin) origMin = minP;
+                if (maxP > origMax) origMax = maxP;
+            }
+
+            int[] hamSonuc = new int[w * h * 3];
+            byte[] araBuf = new byte[h * stride];
 
             int secim = cmbAlgoritma.SelectedIndex;
             if (secim == 0)
             {
                 int[] matris = { 0, -2, 0, -2, 11, -2, 0, -2, 0 };
                 int matrisToplami = 3;
-                lblAraDurum.Text = "3x3 Çekirdek Matris";
+                lblAraDurum.Text = $"3x3 Çekirdek (k={k:F1})";
 
-                for (int x = 0; x < w; x++)
+                for (int y = 0; y < h; y++)
                 {
-                    for (int y = 0; y < h; y++)
+                    int rowOffset = y * stride;
+                    for (int x = 0; x < w; x++)
                     {
+                        int idxOut = (y * w + x) * 3;
+                        int idxPix = rowOffset + x * 3;
+
+                        byte origB = origBuf[idxPix];
+                        byte origG = origBuf[idxPix + 1];
+                        byte origR = origBuf[idxPix + 2];
+
                         if (x == 0 || y == 0 || x == w - 1 || y == h - 1)
                         {
-                            Color c = _orijinalBitmap.GetPixel(x, y);
-                            hamSonuc[x, y, 0] = c.R;
-                            hamSonuc[x, y, 1] = c.G;
-                            hamSonuc[x, y, 2] = c.B;
-                            araBitmap.SetPixel(x, y, c);
+                            hamSonuc[idxOut] = origR;
+                            hamSonuc[idxOut + 1] = origG;
+                            hamSonuc[idxOut + 2] = origB;
+                            araBuf[idxPix] = origB;
+                            araBuf[idxPix + 1] = origG;
+                            araBuf[idxPix + 2] = origR;
                             continue;
                         }
 
-                        int tR = 0, tG = 0, tB = 0, idx = 0;
-                        for (int i = -1; i <= 1; i++)
+                        int tR = 0, tG = 0, tB = 0, mIdx = 0;
+                        for (int j = -1; j <= 1; j++)
                         {
-                            for (int j = -1; j <= 1; j++)
+                            int nRow = (y + j) * stride;
+                            for (int i = -1; i <= 1; i++)
                             {
-                                Color c = _orijinalBitmap.GetPixel(x + i, y + j);
-                                tR += c.R * matris[idx];
-                                tG += c.G * matris[idx];
-                                tB += c.B * matris[idx];
-                                idx++;
+                                int nIdx = nRow + (x + i) * 3;
+                                int wMat = matris[mIdx++];
+                                tB += origBuf[nIdx] * wMat;
+                                tG += origBuf[nIdx + 1] * wMat;
+                                tR += origBuf[nIdx + 2] * wMat;
                             }
                         }
-                        hamSonuc[x, y, 0] = tR / matrisToplami;
-                        hamSonuc[x, y, 1] = tG / matrisToplami;
-                        hamSonuc[x, y, 2] = tB / matrisToplami;
-                        araBitmap.SetPixel(x, y, Color.FromArgb(Clamp(tR / matrisToplami), Clamp(tG / matrisToplami), Clamp(tB / matrisToplami)));
+
+                        double hamR = tR / (double)matrisToplami;
+                        double hamG = tG / (double)matrisToplami;
+                        double hamB = tB / (double)matrisToplami;
+
+                        int rVal = (int)Math.Round(origR + k * (hamR - origR));
+                        int gVal = (int)Math.Round(origG + k * (hamG - origG));
+                        int bVal = (int)Math.Round(origB + k * (hamB - origB));
+
+                        hamSonuc[idxOut] = rVal;
+                        hamSonuc[idxOut + 1] = gVal;
+                        hamSonuc[idxOut + 2] = bVal;
+
+                        araBuf[idxPix] = Clamp((int)Math.Round(hamB));
+                        araBuf[idxPix + 1] = Clamp((int)Math.Round(hamG));
+                        araBuf[idxPix + 2] = Clamp((int)Math.Round(hamR));
                     }
                 }
             }
             else
             {
-                Bitmap bulanik = Bulaniklastir(_orijinalBitmap, secim, matrisBoyut);
-                araBitmap = bulanik;
-                lblAraDurum.Text = $"{cmbAlgoritma.SelectedItem.ToString().Split('+')[0].Trim()} ({matrisBoyut}x{matrisBoyut})";
+                byte[] bulanikBuf = BulaniklastirBuf(origBuf, w, h, stride, secim, matrisBoyut);
+                araBuf = bulanikBuf;
+                lblAraDurum.Text = $"{seciliAlgoritmaAdi.Split('+')[0].Trim()} ({matrisBoyut}x{matrisBoyut})";
 
-                for (int x = 0; x < w; x++)
+                for (int y = 0; y < h; y++)
                 {
-                    for (int y = 0; y < h; y++)
+                    int rowOffset = y * stride;
+                    for (int x = 0; x < w; x++)
                     {
-                        Color orig = _orijinalBitmap.GetPixel(x, y);
-                        Color blur = bulanik.GetPixel(x, y);
+                        int idxOut = (y * w + x) * 3;
+                        int idxPix = rowOffset + x * 3;
 
-                        int kenarR = orig.R - blur.R;
-                        int kenarG = orig.G - blur.G;
-                        int kenarB = orig.B - blur.B;
+                        int origB = origBuf[idxPix];
+                        int origG = origBuf[idxPix + 1];
+                        int origR = origBuf[idxPix + 2];
 
-                        hamSonuc[x, y, 0] = (int)Math.Round(orig.R + k * kenarR);
-                        hamSonuc[x, y, 1] = (int)Math.Round(orig.G + k * kenarG);
-                        hamSonuc[x, y, 2] = (int)Math.Round(orig.B + k * kenarB);
+                        int blurB = bulanikBuf[idxPix];
+                        int blurG = bulanikBuf[idxPix + 1];
+                        int blurR = bulanikBuf[idxPix + 2];
+
+                        hamSonuc[idxOut] = (int)Math.Round(origR + k * (origR - blurR));
+                        hamSonuc[idxOut + 1] = (int)Math.Round(origG + k * (origG - blurG));
+                        hamSonuc[idxOut + 2] = (int)Math.Round(origB + k * (origB - blurB));
                     }
                 }
             }
 
-            pbAra.Image = araBitmap;
+            Bitmap araBitmap = BitmapYaz24(araBuf, w, h, stride);
 
-            Bitmap kirpilmisBmp = new Bitmap(w, h);
+            byte[] kirpilmisBuf = new byte[h * stride];
             int minDeger = int.MaxValue;
             int maxDeger = int.MinValue;
 
-            for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++)
             {
-                for (int y = 0; y < h; y++)
+                int rowOffset = y * stride;
+                for (int x = 0; x < w; x++)
                 {
-                    int r = hamSonuc[x, y, 0];
-                    int g = hamSonuc[x, y, 1];
-                    int b = hamSonuc[x, y, 2];
+                    int idxOut = (y * w + x) * 3;
+                    int idxPix = rowOffset + x * 3;
 
-                    minDeger = Math.Min(minDeger, Math.Min(r, Math.Min(g, b)));
-                    maxDeger = Math.Max(maxDeger, Math.Max(r, Math.Max(g, b)));
+                    int r = hamSonuc[idxOut];
+                    int g = hamSonuc[idxOut + 1];
+                    int b = hamSonuc[idxOut + 2];
 
-                    kirpilmisBmp.SetPixel(x, y, Color.FromArgb(Clamp(r), Clamp(g), Clamp(b)));
+                    if (r < minDeger) minDeger = r;
+                    if (g < minDeger) minDeger = g;
+                    if (b < minDeger) minDeger = b;
+
+                    if (r > maxDeger) maxDeger = r;
+                    if (g > maxDeger) maxDeger = g;
+                    if (b > maxDeger) maxDeger = b;
+
+                    kirpilmisBuf[idxPix] = Clamp(b);
+                    kirpilmisBuf[idxPix + 1] = Clamp(g);
+                    kirpilmisBuf[idxPix + 2] = Clamp(r);
                 }
             }
-            pbKirpilmis.Image = kirpilmisBmp;
+
+            Bitmap kirpilmisBmp = BitmapYaz24(kirpilmisBuf, w, h, stride);
 
             int a = minDeger;
             int bMax = maxDeger;
-            int cHedef = (a < 0) ? 0 : a;
-            int dHedef = (bMax > 255) ? 255 : bMax;
 
-            Bitmap normalizeBmp = new Bitmap(w, h);
-            bool normalizasyonGerekli = (a < 0 || bMax > 255) && (bMax > a);
+            bool asagiTasma = a < 0;
+            bool yukariTasma = bMax > 255;
+            bool normalizasyonGerekli = (asagiTasma || yukariTasma) && (bMax > a);
 
-            for (int x = 0; x < w; x++)
+            int cHedef = asagiTasma ? origMin : Math.Max(0, a);
+            int dHedef = yukariTasma ? origMax : Math.Min(255, bMax);
+            if (dHedef <= cHedef)
             {
-                for (int y = 0; y < h; y++)
+                cHedef = 0;
+                dHedef = 255;
+            }
+
+            byte[] normalizeBuf = new byte[h * stride];
+            double spanHam = Math.Max(1.0, bMax - a);
+            double spanHedef = dHedef - cHedef;
+
+            for (int y = 0; y < h; y++)
+            {
+                int rowOffset = y * stride;
+                for (int x = 0; x < w; x++)
                 {
-                    int r = hamSonuc[x, y, 0];
-                    int g = hamSonuc[x, y, 1];
-                    int b = hamSonuc[x, y, 2];
+                    int idxOut = (y * w + x) * 3;
+                    int idxPix = rowOffset + x * 3;
+
+                    int r = hamSonuc[idxOut];
+                    int g = hamSonuc[idxOut + 1];
+                    int b = hamSonuc[idxOut + 2];
 
                     if (normalizasyonGerekli)
                     {
-                        r = (int)Math.Round((r - a) * (double)(dHedef - cHedef) / (bMax - a) + cHedef);
-                        g = (int)Math.Round((g - a) * (double)(dHedef - cHedef) / (bMax - a) + cHedef);
-                        b = (int)Math.Round((b - a) * (double)(dHedef - cHedef) / (bMax - a) + cHedef);
+                        r = (int)Math.Round((r - a) * spanHedef / spanHam + cHedef);
+                        g = (int)Math.Round((g - a) * spanHedef / spanHam + cHedef);
+                        b = (int)Math.Round((b - a) * spanHedef / spanHam + cHedef);
                     }
 
-                    normalizeBmp.SetPixel(x, y, Color.FromArgb(Clamp(r), Clamp(g), Clamp(b)));
+                    normalizeBuf[idxPix] = Clamp(b);
+                    normalizeBuf[idxPix + 1] = Clamp(g);
+                    normalizeBuf[idxPix + 2] = Clamp(r);
                 }
             }
 
-            pbNormalize.Image = normalizeBmp;
+            Bitmap normalizeBmp = BitmapYaz24(normalizeBuf, w, h, stride);
+
+            GorselAtaVeTemizle(pbAra, araBitmap);
+            GorselAtaVeTemizle(pbKirpilmis, kirpilmisBmp);
+            GorselAtaVeTemizle(pbNormalize, normalizeBmp);
+
             lblNormalizeDurum.Text = $"[{cHedef} – {dHedef}]";
 
             string durumNotu = normalizasyonGerekli
-                ? $"Sınır aşımı tespit edildi.\n[{a}, {bMax}] aralığı\n[{cHedef}, {dHedef}] aralığına normalize edildi."
+                ? $"Sınır aşımı tespit edildi.\n[{a}, {bMax}] aralığı\n[{cHedef}, {dHedef}] (orig [{origMin},{origMax}]) aralığına ölçeklendi."
                 : "Değerler [0–255] içinde kaldığı için normalizasyon uygulanmadı.";
 
             lblOzet.Text = $"• Ham Min Değeri (a) : {a}\n" +
@@ -471,10 +640,18 @@ namespace GoruntuIsleme
                            durumNotu;
         }
 
-        private Bitmap Bulaniklastir(Bitmap kaynak, int tip, int boyut)
+        private static void GorselAtaVeTemizle(PictureBox pb, Bitmap yeniBmp)
         {
-            int w = kaynak.Width, h = kaynak.Height;
-            Bitmap cikis = new Bitmap(w, h);
+            Image eski = pb.Image;
+            pb.Image = yeniBmp;
+            if (!ReferenceEquals(eski, yeniBmp))
+                eski?.Dispose();
+            pb.Refresh();
+        }
+
+        private byte[] BulaniklastirBuf(byte[] kaynak, int w, int h, int stride, int tip, int boyut)
+        {
+            byte[] cikis = new byte[h * stride];
             int yari = boyut / 2;
 
             double[,] gauss = new double[boyut, boyut];
@@ -490,63 +667,106 @@ namespace GoruntuIsleme
                 }
             }
 
-            for (int x = 0; x < w; x++)
+            int kapasite = boyut * boyut;
+            int orta = kapasite / 2;
+
+            for (int y = 0; y < h; y++)
             {
-                for (int y = 0; y < h; y++)
+                int rowOut = y * stride;
+                for (int x = 0; x < w; x++)
                 {
+                    int idxOut = rowOut + x * 3;
+
                     if (tip == 2)
                     {
-                        int kapasite = boyut * boyut;
                         int[] rDizi = new int[kapasite];
                         int[] gDizi = new int[kapasite];
                         int[] bDizi = new int[kapasite];
                         int sayac = 0;
 
-                        for (int i = -yari; i <= yari; i++)
+                        for (int j = -yari; j <= yari; j++)
                         {
-                            for (int j = -yari; j <= yari; j++)
+                            int ny = Math.Min(h - 1, Math.Max(0, y + j));
+                            int nRow = ny * stride;
+                            for (int i = -yari; i <= yari; i++)
                             {
                                 int nx = Math.Min(w - 1, Math.Max(0, x + i));
-                                int ny = Math.Min(h - 1, Math.Max(0, y + j));
-                                Color c = kaynak.GetPixel(nx, ny);
-                                rDizi[sayac] = c.R;
-                                gDizi[sayac] = c.G;
-                                bDizi[sayac] = c.B;
+                                int nIdx = nRow + nx * 3;
+                                bDizi[sayac] = kaynak[nIdx];
+                                gDizi[sayac] = kaynak[nIdx + 1];
+                                rDizi[sayac] = kaynak[nIdx + 2];
                                 sayac++;
                             }
                         }
                         Array.Sort(rDizi);
                         Array.Sort(gDizi);
                         Array.Sort(bDizi);
-                        int orta = kapasite / 2;
-                        cikis.SetPixel(x, y, Color.FromArgb(rDizi[orta], gDizi[orta], bDizi[orta]));
+                        cikis[idxOut] = Clamp(bDizi[orta]);
+                        cikis[idxOut + 1] = Clamp(gDizi[orta]);
+                        cikis[idxOut + 2] = Clamp(rDizi[orta]);
                     }
                     else
                     {
                         double tR = 0, tG = 0, tB = 0;
                         double bolen = (tip == 3) ? gaussToplam : (boyut * boyut);
 
-                        for (int i = -yari; i <= yari; i++)
+                        for (int j = -yari; j <= yari; j++)
                         {
-                            for (int j = -yari; j <= yari; j++)
+                            int ny = Math.Min(h - 1, Math.Max(0, y + j));
+                            int nRow = ny * stride;
+                            for (int i = -yari; i <= yari; i++)
                             {
                                 int nx = Math.Min(w - 1, Math.Max(0, x + i));
-                                int ny = Math.Min(h - 1, Math.Max(0, y + j));
-                                Color c = kaynak.GetPixel(nx, ny);
-                                double agirlik = (tip == 3) ? gauss[i + yari, j + yari] : 1.0;
+                                int nIdx = nRow + nx * 3;
+                                double agirlik = (tip == 3) ? gauss[j + yari, i + yari] : 1.0;
 
-                                tR += c.R * agirlik;
-                                tG += c.G * agirlik;
-                                tB += c.B * agirlik;
+                                tB += kaynak[nIdx] * agirlik;
+                                tG += kaynak[nIdx + 1] * agirlik;
+                                tR += kaynak[nIdx + 2] * agirlik;
                             }
                         }
-                        cikis.SetPixel(x, y, Color.FromArgb(Clamp((int)(tR / bolen)), Clamp((int)(tG / bolen)), Clamp((int)(tB / bolen))));
+                        cikis[idxOut] = Clamp((int)Math.Round(tB / bolen));
+                        cikis[idxOut + 1] = Clamp((int)Math.Round(tG / bolen));
+                        cikis[idxOut + 2] = Clamp((int)Math.Round(tR / bolen));
                     }
                 }
             }
             return cikis;
         }
 
-        private int Clamp(int deger) => deger < 0 ? 0 : (deger > 255 ? 255 : deger);
+        private static byte[] BitmapOku24(Bitmap bmp, out int stride)
+        {
+            Rectangle rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
+            BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                stride = data.Stride;
+                byte[] buf = new byte[stride * bmp.Height];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+                return buf;
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+        }
+
+        private static Bitmap BitmapYaz24(byte[] buf, int w, int h, int stride)
+        {
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            BitmapData data = bmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+            return bmp;
+        }
+
+        private static byte Clamp(int deger) => (byte)(deger < 0 ? 0 : (deger > 255 ? 255 : deger));
     }
 }

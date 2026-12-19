@@ -841,44 +841,43 @@ namespace GoruntuIsleme
 
             void RegionGuncelle()
             {
-                if (btn.IsDisposed || btn.Width <= 3 || btn.Height <= 3) return;
+                if (btn.Width <= 4 || btn.Height <= 4) return;
+
                 using GraphicsPath path = KapsulYoluOlustur();
-                Region eski = btn.Region;
+                Region eskiRegion = btn.Region;
                 btn.Region = new Region(path);
-                eski?.Dispose();
+                eskiRegion?.Dispose();
             }
 
             RegionGuncelle();
             btn.SizeChanged += (s, e) => RegionGuncelle();
-            btn.Disposed += (s, e) =>
-            {
-                Region eski = btn.Region;
-                btn.Region = null;
-                eski?.Dispose();
-            };
 
             btn.Paint += (s, e) =>
             {
-                if (btn.Width <= 3 || btn.Height <= 3) return;
                 e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using GraphicsPath path = KapsulYoluOlustur();
+                using SolidBrush bgBrush = new SolidBrush(arkaPlan);
+                e.Graphics.FillPath(bgBrush, path);
 
-                using (GraphicsPath path = KapsulYoluOlustur())
+                if (!doluMavi)
                 {
-                    using (SolidBrush firca = new SolidBrush(btn.BackColor))
-                        e.Graphics.FillPath(firca, path);
-
-                    using (Pen kalem = new Pen(cerceveRengi, 1.4f))
-                        e.Graphics.DrawPath(kalem, path);
+                    using Pen borderPen = new Pen(cerceveRengi, 1.5f);
+                    e.Graphics.DrawPath(borderPen, path);
                 }
 
                 TextRenderer.DrawText(
                     e.Graphics,
                     btn.Text,
                     btn.Font,
-                    new Rectangle(0, 0, btn.Width, btn.Height),
-                    btn.ForeColor,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter
-                );
+                    btn.ClientRectangle,
+                    yaziRengi,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+            };
+
+            btn.Disposed += (s, e) =>
+            {
+                btn.Region?.Dispose();
+                btn.Region = null;
             };
 
             return btn;

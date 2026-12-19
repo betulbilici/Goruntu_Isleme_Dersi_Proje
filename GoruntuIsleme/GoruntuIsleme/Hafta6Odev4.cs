@@ -36,7 +36,9 @@ namespace GoruntuIsleme
             BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
+            FormGezintiYardimcisi.FormuHazirla(this);
             ArayuzuOlustur();
+            Shown += async (s, e) => await VarsayilanGorseliYukleVeCalistirAsync();
         }
 
         private void ArayuzuOlustur()
@@ -79,7 +81,7 @@ namespace GoruntuIsleme
 
             Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
             btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
             pnlNavButonlar.Controls.Add(btnAnaMenu);
 
             Button btnOnceki = StilButon("← Ödev 3", Color.White, RenkMavi, 115, 36);
@@ -138,7 +140,7 @@ namespace GoruntuIsleme
                 if (_islemSuruyor) return;
                 _noktalar.Clear();
                 _bolgeKapali = false;
-                pbSonuc.Image = null;
+                GorselAtaVeTemizle(pbSonuc, null);
                 lblNoktaBilgi.Text = "0 Köşe";
                 lblSonucRozet.Text = "Seçim Bekleniyor";
                 pbOrijinal.Invalidate();
@@ -295,6 +297,57 @@ namespace GoruntuIsleme
             return btn;
         }
 
+        private async Task VarsayilanGorseliYukleVeCalistirAsync()
+        {
+            if (_orijinalBitmap != null || IsDisposed) return;
+
+            _orijinalBitmap = VarsayilanTestBitmapOlustur(480, 320);
+            pbOrijinal.Image = _orijinalBitmap;
+
+            int w = pbOrijinal.ClientSize.Width;
+            int h = pbOrijinal.ClientSize.Height;
+            if (w > 40 && h > 40)
+            {
+                _noktalar = new List<Point>
+                {
+                    new Point((int)(w * 0.22), (int)(h * 0.22)),
+                    new Point((int)(w * 0.78), (int)(h * 0.22)),
+                    new Point((int)(w * 0.78), (int)(h * 0.78)),
+                    new Point((int)(w * 0.22), (int)(h * 0.78))
+                };
+                lblNoktaBilgi.Text = $"{_noktalar.Count} Köşe";
+                await BolgeyiKapatVeUygulaAsync();
+            }
+        }
+
+        private static Bitmap VarsayilanTestBitmapOlustur(int w, int h)
+        {
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(228, 236, 245));
+
+                using (Pen izgara = new Pen(Color.FromArgb(205, 217, 230), 1))
+                {
+                    for (int x = 0; x < w; x += 32) g.DrawLine(izgara, x, 0, x, h);
+                    for (int y = 0; y < h; y += 32) g.DrawLine(izgara, 0, y, w, y);
+                }
+
+                using (Brush daire = new SolidBrush(Color.FromArgb(14, 165, 233)))
+                    g.FillEllipse(daire, 48, 56, 130, 130);
+
+                using (Brush dikdortgen = new SolidBrush(Color.FromArgb(26, 54, 93)))
+                    g.FillRectangle(dikdortgen, 225, 62, 195, 118);
+
+                using (Pen cizgi = new Pen(Color.FromArgb(234, 88, 12), 6))
+                {
+                    g.DrawLine(cizgi, 56, 255, 425, 225);
+                    g.DrawLine(cizgi, 56, 285, 425, 255);
+                }
+            }
+            return bmp;
+        }
+
         private void BtnFotoSec_Click(object sender, EventArgs e)
         {
             if (_islemSuruyor) return;
@@ -302,18 +355,27 @@ namespace GoruntuIsleme
             {
                 if (ofd.ShowDialog() == DialogResult.OK)
                 {
+                    Bitmap yeniOrig;
                     using (Bitmap yuklenen = new Bitmap(ofd.FileName))
                     {
-                        _orijinalBitmap = new Bitmap(yuklenen.Width, yuklenen.Height, PixelFormat.Format24bppRgb);
-                        using (Graphics g = Graphics.FromImage(_orijinalBitmap))
+                        yeniOrig = new Bitmap(yuklenen.Width, yuklenen.Height, PixelFormat.Format24bppRgb);
+                        using (Graphics g = Graphics.FromImage(yeniOrig))
                             g.DrawImage(yuklenen, 0, 0, yuklenen.Width, yuklenen.Height);
                     }
-                    pbOrijinal.Image = _orijinalBitmap;
-                    pbSonuc.Image = null;
+
+                    Image eski = pbOrijinal.Image;
+                    pbOrijinal.Image = yeniOrig;
+                    if (!ReferenceEquals(eski, _orijinalBitmap))
+                        eski?.Dispose();
+                    _orijinalBitmap?.Dispose();
+                    _orijinalBitmap = yeniOrig;
+
+                    GorselAtaVeTemizle(pbSonuc, null);
                     _noktalar.Clear();
                     _bolgeKapali = false;
                     lblNoktaBilgi.Text = "0 Köşe";
                     lblSonucRozet.Text = "Seçim Bekleniyor";
+                    pbOrijinal.Invalidate();
                 }
             }
         }
@@ -400,20 +462,44 @@ namespace GoruntuIsleme
             Point[] resimNoktalari = EkranNoktalariniResmeCevir(_noktalar);
             Bitmap kopyaKaynak = (Bitmap)_orijinalBitmap.Clone();
 
-            Bitmap sonuc = await Task.Run(() => IslenmisGoruntuOlustur(kopyaKaynak, resimNoktalari, netTip, bulTip));
+            Bitmap sonuc = null;
+            try
+            {
+                sonuc = await Task.Run(() => IslenmisGoruntuOlustur(kopyaKaynak, resimNoktalari, netTip, bulTip));
+                if (!IsDisposed)
+                {
+                    GorselAtaVeTemizle(pbSonuc, sonuc);
+                    lblSonucRozet.Text = "Tamamlandı";
+                }
+                else
+                {
+                    sonuc.Dispose();
+                }
+            }
+            finally
+            {
+                kopyaKaynak.Dispose();
+                if (!IsDisposed)
+                {
+                    btnKapatUygula.Enabled = true;
+                    _islemSuruyor = false;
+                }
+            }
+        }
 
-            kopyaKaynak.Dispose();
-            pbSonuc.Image = sonuc;
-            lblSonucRozet.Text = "Tamamlandı";
-            btnKapatUygula.Enabled = true;
-            _islemSuruyor = false;
+        private static void GorselAtaVeTemizle(PictureBox pb, Bitmap yeniBmp)
+        {
+            Image eski = pb.Image;
+            pb.Image = yeniBmp;
+            if (!ReferenceEquals(eski, yeniBmp))
+                eski?.Dispose();
+            pb.Refresh();
         }
 
         private Bitmap IslenmisGoruntuOlustur(Bitmap kaynak, Point[] resimNoktalari, int netTip, int bulTip)
         {
             int w = kaynak.Width, h = kaynak.Height;
 
-            // Poligon maskesini GDI+ ile tek seferde oluştur (piksel başına IsVisible yerine)
             using (Bitmap maskeBmp = new Bitmap(w, h, PixelFormat.Format24bppRgb))
             {
                 using (Graphics gMaske = Graphics.FromImage(maskeBmp))
@@ -565,19 +651,31 @@ namespace GoruntuIsleme
         private byte[] BitmapToBytes(Bitmap bmp, out int stride)
         {
             BitmapData data = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-            stride = data.Stride;
-            byte[] bytes = new byte[stride * bmp.Height];
-            Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
-            bmp.UnlockBits(data);
-            return bytes;
+            try
+            {
+                stride = data.Stride;
+                byte[] bytes = new byte[stride * bmp.Height];
+                Marshal.Copy(data.Scan0, bytes, 0, bytes.Length);
+                return bytes;
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
         }
 
         private Bitmap BytesToBitmap(byte[] bytes, int w, int h, int stride)
         {
             Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
             BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-            Marshal.Copy(bytes, 0, data.Scan0, bytes.Length);
-            bmp.UnlockBits(data);
+            try
+            {
+                Marshal.Copy(bytes, 0, data.Scan0, bytes.Length);
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
             return bmp;
         }
 
@@ -605,5 +703,17 @@ namespace GoruntuIsleme
         }
 
         private byte ClampByte(int v) => (byte)(v < 0 ? 0 : (v > 255 ? 255 : v));
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                pbOrijinal.Image = null;
+                GorselAtaVeTemizle(pbSonuc, null);
+                _orijinalBitmap?.Dispose();
+                _orijinalBitmap = null;
+            }
+            base.Dispose(disposing);
+        }
     }
 }
