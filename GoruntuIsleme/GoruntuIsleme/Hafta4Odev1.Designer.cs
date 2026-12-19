@@ -424,7 +424,7 @@ namespace GoruntuIsleme
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.MaximizeBox = true;
             this.Name = "Hafta4Odev1";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 4 - Ödev 1 | Perspektif Alanı Mouse ile Seçme ve Düzeltme";

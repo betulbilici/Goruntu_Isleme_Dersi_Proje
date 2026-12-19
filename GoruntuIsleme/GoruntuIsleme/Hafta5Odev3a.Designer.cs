@@ -360,7 +360,7 @@
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.MaximizeBox = true;
             this.Name = "Hafta5Odev3a";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 5 - Ödev 3a | Reklam Tabelası Buzlu Cam Bulanıklaştırma";

@@ -239,9 +239,10 @@
             this.cmbKenar.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
             this.cmbKenar.Font = new System.Drawing.Font("Segoe UI", 9.5F);
             this.cmbKenar.Items.AddRange(new object[] {
-                "%100 Sert Kenar (Tam Etki)",
-                "%50 Yumuşak Geçiş (Feathering)"
-            });
+    "%100 Tam Yumuşak Geçiş",
+    "%50 Yarıdan İtibaren Yumuşak",
+    "%0 Sert Kenar (Tam Etki)"
+});
             this.cmbKenar.Location = new System.Drawing.Point(18, 226);
             this.cmbKenar.Size = new System.Drawing.Size(283, 25);
             this.cmbKenar.SelectedIndexChanged += new System.EventHandler(this.AyarDegisti);
@@ -414,7 +415,7 @@
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.MaximizeBox = true;
             this.Name = "Hafta5Odev6";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 5 - Ödev 6 | İnteraktif Blur Tool (Bulanıklaştırma Fırçası)";

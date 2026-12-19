@@ -333,7 +333,7 @@ namespace GoruntuIsleme
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.MaximizeBox = true;
             this.Name = "Hafta5Odev8";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 5 - Ödev 8 | Piramit Şablon (1, 3, 5, 7) Bulanıklaştırma Filtresi";

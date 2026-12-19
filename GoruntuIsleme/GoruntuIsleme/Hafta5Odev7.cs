@@ -15,6 +15,7 @@ namespace GoruntuIsleme
         public Hafta5Odev7()
         {
             InitializeComponent();
+            FormGezintiYardimcisi.FormuHazirla(this);
             aktifResim = VarsayilanGoruntuUret();
             pbOrijinal.Image = aktifResim;
             lblBoyutRozet.Text = $"{aktifResim.Width}×{aktifResim.Height}";
@@ -30,7 +31,7 @@ namespace GoruntuIsleme
 
         private void btnAnaMenu_Click(object sender, EventArgs e)
         {
-            FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            FormGezintiYardimcisi.AnaFormaDon(this);
         }
 
         private void btnSonrakiOdev_Click(object sender, EventArgs e)

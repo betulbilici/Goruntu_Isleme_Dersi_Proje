@@ -15,6 +15,9 @@ namespace GoruntuIsleme
         public Hafta5Odev1()
         {
             InitializeComponent();
+            this.FormBorderStyle = FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.MinimumSize = new Size(1280, 720);
             yukleniyor = true;
             cmbResimTipi.SelectedIndex = 0;
             cmbSablon.SelectedIndex = 0;

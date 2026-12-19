@@ -434,8 +434,9 @@
             this.Controls.Add(this.pnlAltDurum);
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
-            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.Sizable;
+            this.MaximizeBox = true;
+            this.MinimumSize = new System.Drawing.Size(1280, 720);
             this.Name = "Hafta5Odev1";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 5 - Ödev 1 | Mean, Median ve Gauss Filtre Karşılaştırması";
