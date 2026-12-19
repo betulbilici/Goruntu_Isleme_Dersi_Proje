@@ -18,6 +18,7 @@ namespace GoruntuIsleme
         public Hafta5Odev6()
         {
             InitializeComponent();
+            FormGezintiYardimcisi.FormuHazirla(this);
             cmbSekil.SelectedIndex = 0;     // Daire
             cmbKenar.SelectedIndex = 1;     // %50 Feathering
             cmbYogunluk.SelectedIndex = 1;  // 5x5
@@ -36,7 +37,7 @@ namespace GoruntuIsleme
 
         private void btnAnaMenu_Click(object sender, EventArgs e)
         {
-            FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            FormGezintiYardimcisi.AnaFormaDon(this);
         }
 
         private void btnSonrakiOdev_Click(object sender, EventArgs e)
@@ -95,7 +96,7 @@ namespace GoruntuIsleme
             int cap = tbFircaCap.Value;
             lblBoyutDeger.Text = $"{cap} px";
             string sekilAd = cmbSekil.SelectedIndex == 0 ? "Daire" : "Kare";
-            string kenarAd = cmbKenar.SelectedIndex == 0 ? "%100" : "%50";
+            string kenarAd = cmbKenar.SelectedIndex == 0 ? "%100" : (cmbKenar.SelectedIndex == 1 ? "%50" : "%0");
             string kAd = cmbYogunluk.SelectedIndex == 0 ? "3x3" : (cmbYogunluk.SelectedIndex == 1 ? "5x5" : "7x7");
             string algoAd = cmbAlgoritma.SelectedIndex == 0 ? "Mean" : (cmbAlgoritma.SelectedIndex == 1 ? "Median" : "Gauss");
 
@@ -107,20 +108,21 @@ namespace GoruntuIsleme
 
         private void OnHesapliBulanikUret()
         {
-            if (orijinalResim == null) return;
+            Bitmap kaynak = tuvalResim ?? orijinalResim;
+            if (kaynak == null) return;
+
             int k = cmbYogunluk.SelectedIndex == 0 ? 3 : (cmbYogunluk.SelectedIndex == 1 ? 5 : 7);
             int algo = cmbAlgoritma.SelectedIndex;
 
             if (onHesapliBulanik != null) onHesapliBulanik.Dispose();
 
             if (algo == 0)
-                onHesapliBulanik = MeanUygula(orijinalResim, k);
+                onHesapliBulanik = MeanUygula(kaynak, k);
             else if (algo == 1)
-                onHesapliBulanik = MedianUygula(orijinalResim, k);
+                onHesapliBulanik = MedianUygula(kaynak, k);
             else
-                onHesapliBulanik = GaussUygula(orijinalResim, k);
+                onHesapliBulanik = GaussUygula(kaynak, k);
         }
-
         private PointF PikseleCevir(PictureBox pb, Point mouseKonum)
         {
             if (pb.Image == null) return new PointF(-1, -1);
@@ -142,6 +144,7 @@ namespace GoruntuIsleme
             {
                 ciziyorMu = true;
                 sonMouseEkran = e.Location;
+                OnHesapliBulanikUret();
                 FircaUygula(e.Location);
             }
         }
@@ -201,7 +204,7 @@ namespace GoruntuIsleme
             int w = tuvalResim.Width, h = tuvalResim.Height;
             float yariCap = tbFircaCap.Value / 2f;
             bool daireMi = cmbSekil.SelectedIndex == 0;
-            bool feathering50Mi = cmbKenar.SelectedIndex == 1;
+            int kenarModu = cmbKenar.SelectedIndex; // 0: %100, 1: %50, 2: %0 (sert)
 
             int minX = Math.Max(0, (int)(merkez.X - yariCap));
             int maxX = Math.Min(w - 1, (int)(merkez.X + yariCap));
@@ -229,15 +232,24 @@ namespace GoruntuIsleme
 
                     if (normMesafe <= 1.0f)
                     {
-                        // %100 sert kenar veya %50 feathering (merkezden kenara yumuşak geçiş)
-                        float alpha = 1.0f;
-                        if (feathering50Mi && normMesafe > 0.5f)
+                        float alpha;
+                        if (kenarModu == 0)
                         {
-                            alpha = 1.0f - ((normMesafe - 0.5f) / 0.5f);
+                            // Edge %100 (tam yumuşak): merkezden kenara doğrusal azalır
+                            alpha = 1.0f - normMesafe;
                         }
-                        // Yumuşak fırça birikimi için adım faktörü
-                        float karisim = alpha * 0.45f;
+                        else if (kenarModu == 1)
+                        {
+                            // Edge %50 (yarıdan itibaren yumuşak)
+                            alpha = (normMesafe <= 0.5f) ? 1.0f : (1.0f - ((normMesafe - 0.5f) / 0.5f));
+                        }
+                        else
+                        {
+                            // Edge %0 (sert kenar): tüm fırça alanında tam etki
+                            alpha = 1.0f;
+                        }
 
+                        float karisim = alpha * 0.45f;
                         int idx = y * stride + x * 3;
                         dst[idx] = (byte)(dst[idx] * (1f - karisim) + blur[idx] * karisim);
                         dst[idx + 1] = (byte)(dst[idx + 1] * (1f - karisim) + blur[idx + 1] * karisim);

@@ -789,23 +789,20 @@ namespace GoruntuIsleme
             }
 
             AnaMenuyeDonusBagla(hedefForm);
-
+            hedefForm.FormBorderStyle = FormBorderStyle.Sizable;
+            hedefForm.MaximizeBox = true;
             hedefForm.StartPosition = FormStartPosition.Manual;
-            if (hedefForm.FormBorderStyle == FormBorderStyle.Sizable ||
-                hedefForm.FormBorderStyle == FormBorderStyle.SizableToolWindow)
+            hedefForm.WindowState = mevcutForm.WindowState;
+
+            if (mevcutForm.WindowState == FormWindowState.Normal)
             {
-                hedefForm.Location = mevcutForm.Location;
-                hedefForm.Size = mevcutForm.Size;
-                hedefForm.WindowState = mevcutForm.WindowState;
+                hedefForm.Bounds = mevcutForm.Bounds;
             }
             else
             {
-                // FixedSingle gibi sabit boyutlu formlarda tasarım boyutunu koru ve mevcut formun üzerinde ortala
-                hedefForm.WindowState = FormWindowState.Normal;
-                int x = mevcutForm.Location.X + Math.Max(0, (mevcutForm.Width - hedefForm.Width) / 2);
-                int y = mevcutForm.Location.Y + Math.Max(0, (mevcutForm.Height - hedefForm.Height) / 2);
-                hedefForm.Location = new Point(x, y);
+                hedefForm.Bounds = mevcutForm.RestoreBounds;
             }
+
             hedefForm.Show();
 
             GecisteFormuKapat(mevcutForm);

@@ -341,7 +341,7 @@
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.MaximizeBox = true;
             this.Name = "Hafta5Odev4";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 5 - Ödev 3b/4 | Dinamik Gauss Çekirdeği ve Standart Sapma (σ)";

@@ -438,7 +438,7 @@ namespace GoruntuIsleme
             this.Controls.Add(this.pnlSag);
             this.Controls.Add(this.pnlUst);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
-            this.MaximizeBox = false;
+            this.MaximizeBox = true;
             this.Name = "Hafta6Odev1";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Hafta 6 - Ödev 1 | Mean, Median ve Gauss ile Unsharp Masking Netleştirme";
