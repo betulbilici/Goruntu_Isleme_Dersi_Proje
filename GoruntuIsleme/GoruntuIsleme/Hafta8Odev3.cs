@@ -266,6 +266,7 @@ namespace GoruntuIsleme
             tablo.SetColumnSpan(altSerit, 3);
 
             pnlOrta.Controls.Add(tablo);
+            Controls.Add(pnlOrta);
 
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
