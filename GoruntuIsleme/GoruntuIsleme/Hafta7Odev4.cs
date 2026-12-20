@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -12,7 +13,7 @@ namespace GoruntuIsleme
         private PictureBox pbOrijinal, pbCompass, pbKirsch, pbRobinson;
         private Label lblBoyut, lblCompassDurum, lblKirschDurum, lblRobinsonDurum, lblEsikDeger;
         private TrackBar trkEsik;
-        private ComboBox cmbRenkModu;
+        private ComboBox cmbRenkModu, cmbArkaPlanModu;
         private Button btnUygula;
 
         private Bitmap _orijinalBitmap;
@@ -41,12 +42,15 @@ namespace GoruntuIsleme
         public Hafta7Odev4()
         {
             Text = "Hafta 7 - Ödev 4 | Compass Algoritması (3 Matris Türü ile Renkli Kenarlar)";
-            Size = new Size(1340, 800);
+            Size = new Size(1380, 820);
+            MinimumSize = new Size(1180, 740);
             StartPosition = FormStartPosition.CenterScreen;
             BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
+            FormGezintiYardimcisi.FormuHazirla(this);
             ArayuzuOlustur();
+            VarsayilanKafesiYukle();
         }
 
         private void ArayuzuOlustur()
@@ -54,7 +58,7 @@ namespace GoruntuIsleme
             Panel pnlSag = new Panel
             {
                 Dock = DockStyle.Right,
-                Width = 315,
+                Width = 330,
                 BackColor = Color.White,
                 Padding = new Padding(16)
             };
@@ -72,7 +76,7 @@ namespace GoruntuIsleme
             FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right,
-                Width = 385,
+                Width = 415,
                 FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = false,
                 BackColor = Color.Transparent,
@@ -89,7 +93,7 @@ namespace GoruntuIsleme
             btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
             btnAnaMenu.FlatAppearance.BorderSize = 1;
             btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Form1());
+            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
             pnlNavButonlar.Controls.Add(btnAnaMenu);
 
             Button btnOnceki = StilButon("← Ödev 3", Color.White, RenkMavi, 110, 36);
@@ -116,9 +120,11 @@ namespace GoruntuIsleme
                 AutoSize = true,
                 Font = new Font("Segoe UI", 12f, FontStyle.Bold),
                 ForeColor = RenkMetinKoyu,
-                Location = new Point(215, 19)
+                Location = new Point(195, 19)
             };
             pnlUst.Controls.Add(lblBaslik);
+
+            int icGen = 296;
 
             Label lblPanelBaslik = new Label
             {
@@ -130,18 +136,28 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblPanelBaslik);
 
-            Button btnFotoSec = StilButon("Fotoğraf Seç", RenkLacivert, Color.White, 280, 36);
+            Button btnFotoSec = StilButon("Fotoğraf Seç", RenkLacivert, Color.White, 144, 36);
             btnFotoSec.Location = new Point(16, 42);
             btnFotoSec.Click += BtnFotoSec_Click;
             pnlSag.Controls.Add(btnFotoSec);
 
-            btnUygula = StilButon("Uygula", RenkMavi, Color.White, 175, 36);
+            Button btnOrnekCiz = StilButon("Örnek Çiz", Color.FromArgb(51, 65, 85), Color.White, 144, 36);
+            btnOrnekCiz.Location = new Point(168, 42);
+            btnOrnekCiz.Click += async (s, e) =>
+            {
+                if (_islemSuruyor) return;
+                VarsayilanKafesiYukle();
+                await CompassMatrisleriUygulaAsync();
+            };
+            pnlSag.Controls.Add(btnOrnekCiz);
+
+            btnUygula = StilButon("Uygula", RenkMavi, Color.White, 190, 36);
             btnUygula.Location = new Point(16, 86);
             btnUygula.Click += async (s, e) => await CompassMatrisleriUygulaAsync();
             pnlSag.Controls.Add(btnUygula);
 
-            Button btnTemizle = StilButon("Temizle", Color.White, RenkMavi, 97, 36);
-            btnTemizle.Location = new Point(199, 86);
+            Button btnTemizle = StilButon("Temizle", Color.White, RenkMavi, 98, 36);
+            btnTemizle.Location = new Point(214, 86);
             btnTemizle.FlatAppearance.BorderSize = 1;
             btnTemizle.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
             btnTemizle.Click += BtnTemizle_Click;
@@ -152,15 +168,15 @@ namespace GoruntuIsleme
                 Text = "Kenar Eşik Değeri: 60",
                 ForeColor = RenkMetinKoyu,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Location = new Point(16, 136),
+                Location = new Point(16, 134),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblEsikDeger);
 
             trkEsik = new TrackBar
             {
-                Location = new Point(16, 158),
-                Width = 280,
+                Location = new Point(16, 156),
+                Width = icGen,
                 Height = 36,
                 AutoSize = false,
                 Minimum = 20,
@@ -175,15 +191,15 @@ namespace GoruntuIsleme
             {
                 Text = "Çizgi Renklendirme Modu:",
                 ForeColor = RenkMetinGri,
-                Location = new Point(16, 200),
+                Location = new Point(16, 198),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblMod);
 
             cmbRenkModu = new ComboBox
             {
-                Location = new Point(16, 222),
-                Width = 280,
+                Location = new Point(16, 219),
+                Width = icGen,
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
             cmbRenkModu.Items.AddRange(new object[]
@@ -199,10 +215,37 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(cmbRenkModu);
 
+            Label lblArka = new Label
+            {
+                Text = "Çıktı Zemin Modu:",
+                ForeColor = RenkMetinGri,
+                Location = new Point(16, 250),
+                AutoSize = true
+            };
+            pnlSag.Controls.Add(lblArka);
+
+            cmbArkaPlanModu = new ComboBox
+            {
+                Location = new Point(16, 271),
+                Width = icGen,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            cmbArkaPlanModu.Items.AddRange(new object[]
+            {
+                "Siyah Zemin Üzerinde Renkli Kenar",
+                "Orijinal Görüntü Üzerinde Bindirme"
+            });
+            cmbArkaPlanModu.SelectedIndex = 0;
+            cmbArkaPlanModu.SelectedIndexChanged += async (s, e) =>
+            {
+                if (_orijinalBitmap != null) await CompassMatrisleriUygulaAsync();
+            };
+            pnlSag.Controls.Add(cmbArkaPlanModu);
+
             Panel pnlBilgi = new Panel
             {
-                Location = new Point(16, 264),
-                Size = new Size(280, 410),
+                Location = new Point(16, 312),
+                Size = new Size(icGen, 405),
                 BackColor = Color.FromArgb(241, 248, 255),
                 Padding = new Padding(12)
             };
@@ -231,7 +274,7 @@ namespace GoruntuIsleme
                 Font = new Font("Segoe UI", 8.6f),
                 ForeColor = RenkMetinKoyu,
                 Location = new Point(12, 38),
-                Size = new Size(256, 360)
+                Size = new Size(icGen - 24, 355)
             };
             pnlBilgi.Controls.Add(lblAciklama);
 
@@ -255,78 +298,86 @@ namespace GoruntuIsleme
             tblKartlar.Controls.Add(KartOlustur("3. Robinson Matrisi (8 Matris)", "Hazır", out pbRobinson, out lblRobinsonDurum), 1, 1);
         }
 
+        private void VarsayilanKafesiYukle()
+        {
+            Bitmap yeni = OrnekKafesOlustur(640, 420);
+            GorseliAta(pbOrijinal, yeni, disposeOld: false);
+            _orijinalBitmap?.Dispose();
+            _orijinalBitmap = yeni;
+            GorseliAta(pbCompass, null);
+            GorseliAta(pbKirsch, null);
+            GorseliAta(pbRobinson, null);
+            lblBoyut.Text = "640×420";
+            lblCompassDurum.Text = "Hazır";
+            lblKirschDurum.Text = "Hazır";
+            lblRobinsonDurum.Text = "Hazır";
+        }
+
+        private static Bitmap OrnekKafesOlustur(int w, int h)
+        {
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.Clear(Color.FromArgb(20, 24, 32));
+
+                using (Pen kiris = new Pen(Color.White, 6f))
+                using (Pen capraz = new Pen(Color.FromArgb(215, 224, 232), 4f))
+                using (Pen kemer = new Pen(Color.FromArgb(148, 163, 184), 5f))
+                {
+                    g.DrawLine(kiris, 55, 330, 585, 330);
+                    g.DrawLine(kiris, 55, 195, 585, 195);
+                    g.DrawArc(kemer, 55, 70, 530, 250, 180, 180);
+
+                    int[] direkler = { 55, 161, 267, 373, 479, 585 };
+                    foreach (int x in direkler)
+                        g.DrawLine(kiris, x, 110, x, 330);
+
+                    for (int i = 0; i < direkler.Length - 1; i++)
+                    {
+                        int x1 = direkler[i], x2 = direkler[i + 1];
+                        g.DrawLine(capraz, x1, 195, x2, 330);
+                        g.DrawLine(capraz, x2, 195, x1, 330);
+                    }
+                }
+            }
+            return bmp;
+        }
+
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = RenkKart,
-                Margin = new Padding(6),
-                Padding = new Padding(10)
-            };
-
-            Panel pnlKartUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 26,
-                BackColor = Color.Transparent
-            };
+            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = RenkKart, Margin = new Padding(6), Padding = new Padding(10) };
+            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Color.Transparent };
             kart.Controls.Add(pnlKartUst);
 
-            lblRozet = new Label
-            {
-                Text = rozetMetin,
-                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(5, 2, 5, 2)
-            };
+            lblRozet = new Label { Text = rozetMetin, Font = new Font("Segoe UI", 8f, FontStyle.Bold), ForeColor = RenkMavi, BackColor = RenkAcikMavi, AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(5, 2, 5, 2) };
             pnlKartUst.Controls.Add(lblRozet);
 
-            Label lbl = new Label
-            {
-                Text = baslik,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Dock = DockStyle.Left,
-                AutoSize = true
-            };
+            Label lbl = new Label { Text = baslik, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = RenkMetinKoyu, Dock = DockStyle.Left, AutoSize = true };
             pnlKartUst.Controls.Add(lbl);
 
-            pb = new PictureBox
-            {
-                Dock = DockStyle.Fill,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.FromArgb(15, 23, 42)
-            };
+            pb = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(15, 23, 42) };
             kart.Controls.Add(pb);
             pb.BringToFront();
-
             return kart;
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            bool doluMavi = (arkaPlan == RenkMavi);
             if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-            {
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
-            }
+                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, arkaPlan == RenkMavi, genislik, yukseklik);
 
-            Button btn = new Button
-            {
-                Text = metin,
-                Size = new Size(genislik, yukseklik),
-                BackColor = arkaPlan,
-                ForeColor = yaziRengi,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
+            Button btn = new Button { Text = metin, Size = new Size(genislik, yukseklik), BackColor = arkaPlan, ForeColor = yaziRengi, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
             btn.FlatAppearance.BorderSize = 0;
             return btn;
+        }
+
+        private static void GorseliAta(PictureBox pb, Bitmap yeni, bool disposeOld = true)
+        {
+            Image eski = pb.Image;
+            pb.Image = yeni;
+            if (disposeOld && !ReferenceEquals(eski, yeni))
+                eski?.Dispose();
         }
 
         private void BtnFotoSec_Click(object sender, EventArgs e)
@@ -336,14 +387,16 @@ namespace GoruntuIsleme
             {
                 if (ofd.ShowDialog() == DialogResult.OK)
                 {
+                    Bitmap yeni;
                     using (Bitmap yuklenen = new Bitmap(ofd.FileName))
                     {
-                        _orijinalBitmap?.Dispose();
-                        _orijinalBitmap = new Bitmap(yuklenen.Width, yuklenen.Height, PixelFormat.Format24bppRgb);
-                        using (Graphics g = Graphics.FromImage(_orijinalBitmap))
+                        yeni = new Bitmap(yuklenen.Width, yuklenen.Height, PixelFormat.Format24bppRgb);
+                        using (Graphics g = Graphics.FromImage(yeni))
                             g.DrawImage(yuklenen, 0, 0, yuklenen.Width, yuklenen.Height);
                     }
-                    pbOrijinal.Image = _orijinalBitmap;
+                    GorseliAta(pbOrijinal, yeni, disposeOld: false);
+                    _orijinalBitmap?.Dispose();
+                    _orijinalBitmap = yeni;
                     lblBoyut.Text = $"{_orijinalBitmap.Width}×{_orijinalBitmap.Height}";
                     _ = CompassMatrisleriUygulaAsync();
                 }
@@ -353,10 +406,10 @@ namespace GoruntuIsleme
         private void BtnTemizle_Click(object sender, EventArgs e)
         {
             if (_islemSuruyor) return;
-            pbOrijinal.Image = null;
-            pbCompass.Image = null;
-            pbKirsch.Image = null;
-            pbRobinson.Image = null;
+            GorseliAta(pbOrijinal, null);
+            GorseliAta(pbCompass, null);
+            GorseliAta(pbKirsch, null);
+            GorseliAta(pbRobinson, null);
             _orijinalBitmap?.Dispose();
             _orijinalBitmap = null;
             lblBoyut.Text = "0×0";
@@ -370,7 +423,7 @@ namespace GoruntuIsleme
             if (_islemSuruyor) return;
             if (_orijinalBitmap == null)
             {
-                MessageBox.Show("Lütfen önce bir fotoğraf seçin.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Lütfen önce bir fotoğraf seçin veya 'Örnek Çiz' butonuna basın.", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -382,6 +435,7 @@ namespace GoruntuIsleme
 
             int esik = trkEsik.Value;
             int renkModu = cmbRenkModu.SelectedIndex;
+            bool bindirmeModu = cmbArkaPlanModu.SelectedIndex == 1;
             Bitmap kopya = (Bitmap)_orijinalBitmap.Clone();
 
             var res = await Task.Run(() =>
@@ -437,17 +491,17 @@ namespace GoruntuIsleme
                     { -1, -1,  0, -1,  0,  1,  0,  1,  1 }
                 };
 
-                Bitmap bmpCompass = MatrisSetiUygula(gri, w, h, stride, matrisCompass, esik * 2, 220, renkModu, out int c1);
-                Bitmap bmpKirsch = MatrisSetiUygula(gri, w, h, stride, matrisKirsch, esik * 5, 650, renkModu, out int c2);
-                Bitmap bmpRobinson = MatrisSetiUygula(gri, w, h, stride, matrisRobinson, (int)(esik * 1.5), 180, renkModu, out int c3);
+                Bitmap bmpCompass = MatrisSetiUygula(src, gri, w, h, stride, matrisCompass, esik * 2, 220, renkModu, bindirmeModu, out int c1);
+                Bitmap bmpKirsch = MatrisSetiUygula(src, gri, w, h, stride, matrisKirsch, esik * 5, 650, renkModu, bindirmeModu, out int c2);
+                Bitmap bmpRobinson = MatrisSetiUygula(src, gri, w, h, stride, matrisRobinson, (int)(esik * 1.5), 180, renkModu, bindirmeModu, out int c3);
 
                 return (bmpCompass, bmpKirsch, bmpRobinson, c1, c2, c3);
             });
 
             kopya.Dispose();
-            pbCompass.Image = res.bmpCompass;
-            pbKirsch.Image = res.bmpKirsch;
-            pbRobinson.Image = res.bmpRobinson;
+            GorseliAta(pbCompass, res.bmpCompass);
+            GorseliAta(pbKirsch, res.bmpKirsch);
+            GorseliAta(pbRobinson, res.bmpRobinson);
 
             lblCompassDurum.Text = $"{res.c1:N0} px";
             lblKirschDurum.Text = $"{res.c2:N0} px";
@@ -457,9 +511,15 @@ namespace GoruntuIsleme
             _islemSuruyor = false;
         }
 
-        private Bitmap MatrisSetiUygula(byte[,] gri, int w, int h, int stride, int[,] matris, int minEsik, int normOlcek, int renkModu, out int sayac)
+        private Bitmap MatrisSetiUygula(byte[] src, byte[,] gri, int w, int h, int stride, int[,] matris, int minEsik, int normOlcek, int renkModu, bool bindirmeModu, out int sayac)
         {
             byte[] dst = new byte[stride * h];
+            if (bindirmeModu)
+            {
+                for (int i = 0; i < src.Length; i++)
+                    dst[i] = (byte)(src[i] * 0.35);
+            }
+
             sayac = 0;
 
             for (int y = 1; y < h - 1; y++)
@@ -490,7 +550,7 @@ namespace GoruntuIsleme
                     if (gm >= minEsik)
                     {
                         sayac++;
-                        double parlaklik = Math.Min(1.0, Math.Max(0.35, (double)gm / normOlcek));
+                        double parlaklik = Math.Min(1.0, Math.Max(0.45, (double)gm / normOlcek));
 
                         Color temelRenk;
                         if (renkModu == 0) temelRenk = YonRenkleri[enIyiYon];
@@ -498,9 +558,22 @@ namespace GoruntuIsleme
                         else temelRenk = Color.FromArgb(0, 240, 255);
 
                         int idx = y * stride + x * 3;
-                        dst[idx] = (byte)(temelRenk.B * parlaklik);
-                        dst[idx + 1] = (byte)(temelRenk.G * parlaklik);
-                        dst[idx + 2] = (byte)(temelRenk.R * parlaklik);
+                        byte b = (byte)Math.Min(255, temelRenk.B * parlaklik);
+                        byte gVal = (byte)Math.Min(255, temelRenk.G * parlaklik);
+                        byte r = (byte)Math.Min(255, temelRenk.R * parlaklik);
+
+                        if (bindirmeModu)
+                        {
+                            dst[idx] = (byte)Math.Min(255, dst[idx] + (int)(b * 0.75));
+                            dst[idx + 1] = (byte)Math.Min(255, dst[idx + 1] + (int)(gVal * 0.75));
+                            dst[idx + 2] = (byte)Math.Min(255, dst[idx + 2] + (int)(r * 0.75));
+                        }
+                        else
+                        {
+                            dst[idx] = b;
+                            dst[idx + 1] = gVal;
+                            dst[idx + 2] = r;
+                        }
                     }
                 }
             }
@@ -510,6 +583,19 @@ namespace GoruntuIsleme
             Marshal.Copy(dst, 0, data.Scan0, dst.Length);
             bmp.UnlockBits(data);
             return bmp;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                pbOrijinal?.Image?.Dispose();
+                pbCompass?.Image?.Dispose();
+                pbKirsch?.Image?.Dispose();
+                pbRobinson?.Image?.Dispose();
+                _orijinalBitmap?.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 }
