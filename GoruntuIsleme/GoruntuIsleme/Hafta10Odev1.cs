@@ -20,15 +20,25 @@ namespace GoruntuIsleme
         private Rectangle? hedefAlan, secimOnizleme;
         private Point? secimBaslangici;
         private Bitmap? onPlan, arkaPlan, ozelMaske;
+        private readonly System.Windows.Forms.Timer canliGuncellemeTimer = new System.Windows.Forms.Timer { Interval = 120 };
+        private bool hazir;
 
         public Hafta10Odev1()
         {
             Text = "Hafta 10 - Ödev 1 | Mantıksal Operatörler ile Fotoğraf Montajı";
             FormGezintiYardimcisi.FormuHazirla(this);
             ArayuzuOlustur();
+            canliGuncellemeTimer.Tick += (s, e) =>
+            {
+                canliGuncellemeTimer.Stop();
+                if (!IsDisposed) Hesapla();
+            };
             OrnekYukle();
+            hazir = true;
             FormClosed += (s, e) =>
             {
+                canliGuncellemeTimer.Stop();
+                canliGuncellemeTimer.Dispose();
                 onPlan?.Dispose();
                 arkaPlan?.Dispose();
                 ozelMaske?.Dispose();
@@ -124,7 +134,11 @@ namespace GoruntuIsleme
                 Maximum = 120,
                 Value = 30
             };
-            trkEsik.ValueChanged += (s, e) => lblEsik.Text = $"Arka plan renk toleransı: {trkEsik.Value}";
+            trkEsik.ValueChanged += (s, e) =>
+            {
+                lblEsik.Text = $"Arka plan renk toleransı: {trkEsik.Value}";
+                if (hazir) { canliGuncellemeTimer.Stop(); canliGuncellemeTimer.Start(); }
+            };
             sag.Controls.Add(trkEsik);
             y += 30;
             chkTers = new CheckBox
@@ -134,6 +148,10 @@ namespace GoruntuIsleme
                 Size = new Size(260, 25),
                 Font = new Font("Segoe UI", 9f),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi
+            };
+            chkTers.CheckedChanged += (s, e) =>
+            {
+                if (hazir) Hesapla();
             };
             sag.Controls.Add(chkTers);
             y += 32;
@@ -157,7 +175,11 @@ namespace GoruntuIsleme
                 Value = 15,
                 Enabled = false
             };
-            trkBulaniklik.ValueChanged += (s, e) => lblBulaniklik.Text = $"Bulanıklık yarıçapı: {trkBulaniklik.Value} px";
+            trkBulaniklik.ValueChanged += (s, e) =>
+            {
+                lblBulaniklik.Text = $"Bulanıklık yarıçapı: {trkBulaniklik.Value} px";
+                if (hazir && chkBulanik.Checked) { canliGuncellemeTimer.Stop(); canliGuncellemeTimer.Start(); }
+            };
             sag.Controls.Add(trkBulaniklik);
             y += 32;
             Buton("Mantıksal İşlemleri Uygula", true, Hesapla);

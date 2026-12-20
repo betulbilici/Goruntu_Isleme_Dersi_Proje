@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace GoruntuIsleme
@@ -9,7 +10,10 @@ namespace GoruntuIsleme
         private readonly LinkLabel[] _haftaLinkleri;
         private readonly Size _standartBoyut = new Size(1250, 720);
         private bool _ilkAcilis = true;
-        private readonly Button[] _altMenuButonlari = new Button[10];
+        private Image _arkaPlanResmi;
+        private readonly Panel[] _modernSatirlar = new Panel[10];
+        private int _aktifOkGenislik = 42;
+        private float _aktifFontBoyutu = 11f;
 
         public Form1()
         {
@@ -21,10 +25,14 @@ namespace GoruntuIsleme
                 linkLabel6, linkLabel7, linkLabel8, linkLabel9, linkLabel10
             };
 
+            // Resmi OnPaintBackground'da en-boy oranını koruyarak tüm ekranı kaplayacak ("cover") şekilde çiz
+            _arkaPlanResmi = this.BackgroundImage;
+            this.BackgroundImage = null;
+
             this.AutoScaleMode = AutoScaleMode.None;
             this.DoubleBuffered = true;
+            this.SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             this.BackColor = Color.FromArgb(4, 12, 24);
-            this.BackgroundImageLayout = ImageLayout.Zoom;
             this.ClientSize = _standartBoyut;
             this.MinimumSize = new Size(1050, 680);
             this.FormBorderStyle = FormBorderStyle.Sizable;
@@ -33,6 +41,30 @@ namespace GoruntuIsleme
 
             this.Load += Form1_Load;
             this.Resize += (s, e) => MenuyuHizala();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (_arkaPlanResmi == null || ClientSize.Width <= 0 || ClientSize.Height <= 0)
+            {
+                base.OnPaintBackground(e);
+                return;
+            }
+
+            e.Graphics.Clear(BackColor);
+            e.Graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            e.Graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+
+            // Cover ölçekleme: oranı bozmadan pencerenin tamamını kaplar (kenarda boşluk kalmaz)
+            float oran = Math.Max(
+                ClientSize.Width / (float)_arkaPlanResmi.Width,
+                ClientSize.Height / (float)_arkaPlanResmi.Height);
+            float cizW = _arkaPlanResmi.Width * oran;
+            float cizH = _arkaPlanResmi.Height * oran;
+            float x = (ClientSize.Width - cizW) / 2f;
+            float y = (ClientSize.Height - cizH) / 2f;
+
+            e.Graphics.DrawImage(_arkaPlanResmi, x, y, cizW, cizH);
         }
 
         protected override void OnShown(EventArgs e)
@@ -80,134 +112,211 @@ namespace GoruntuIsleme
 
         private void Form1_Load(object sender, EventArgs e)
         {
-            ModernLinkLabelMenusuAyarla();
+            ModernCamMenuyuOlustur();
         }
 
-        private void ModernLinkLabelMenusuAyarla()
+        private void ModernCamMenuyuOlustur()
         {
-            Color normalZemin = Color.FromArgb(220, 12, 24, 44);
-            Color normalYazi = Color.FromArgb(236, 248, 255);
-            Color hoverZemin = Color.FromArgb(245, 14, 165, 233);
-            Color hoverYazi = Color.White;
-
+            // Eski keskin köşeli linkleri gizle (Designer dosyasına dokunmadan)
             for (int i = 0; i < _haftaLinkleri.Length; i++)
             {
-                LinkLabel lnk = _haftaLinkleri[i];
-                if (lnk == null) continue;
+                if (_haftaLinkleri[i] != null)
+                    _haftaLinkleri[i].Visible = false;
+            }
 
-                lnk.Text = $"  ▶  Hafta {i + 1}";
-                lnk.Tag = i + 1;
-
-                lnk.AutoSize = false;
-                lnk.Size = new Size(168, 34);
-                lnk.TextAlign = ContentAlignment.MiddleLeft;
-
-                lnk.Font = new Font("Segoe UI Semibold", 10.2f, FontStyle.Bold);
-                lnk.BackColor = normalZemin;
-                lnk.LinkColor = normalYazi;
-                lnk.ActiveLinkColor = Color.FromArgb(0, 255, 200);
-                lnk.VisitedLinkColor = normalYazi;
-                lnk.LinkBehavior = LinkBehavior.NeverUnderline;
-
-                lnk.MouseEnter -= Lnk_MouseEnter;
-                lnk.MouseEnter += Lnk_MouseEnter;
-
-                lnk.MouseLeave -= Lnk_MouseLeave;
-                lnk.MouseLeave += Lnk_MouseLeave;
-
-                lnk.Click -= HaftaLinki_Click;
-                lnk.Click += HaftaLinki_Click;
-
-                if (_altMenuButonlari[i] == null)
-                {
-                    int haftaNo = i + 1;
-                    Button btnOk = new Button
-                    {
-                        Text = "▾",
-                        Tag = haftaNo,
-                        Size = new Size(34, 34),
-                        FlatStyle = FlatStyle.Flat,
-                        BackColor = normalZemin,
-                        ForeColor = normalYazi,
-                        Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                        Cursor = Cursors.Hand
-                    };
-                    btnOk.FlatAppearance.BorderSize = 0;
-                    btnOk.MouseEnter += (s, ev) => { btnOk.BackColor = hoverZemin; btnOk.ForeColor = hoverYazi; };
-                    btnOk.MouseLeave += (s, ev) => { btnOk.BackColor = normalZemin; btnOk.ForeColor = normalYazi; };
-                    btnOk.Click += (s, ev) =>
-                    {
-                        ContextMenuStrip menu = FormGezintiYardimcisi.HaftaOdevMenusuOlustur(this, haftaNo);
-                        menu.Show(btnOk, new Point(0, btnOk.Height + 2));
-                    };
-                    Controls.Add(btnOk);
-                    _altMenuButonlari[i] = btnOk;
-                }
+            for (int i = 0; i < 10; i++)
+            {
+                if (_modernSatirlar[i] != null) continue;
+                int haftaNo = i + 1;
+                Panel satir = ModernHaftaSatiriOlustur(haftaNo);
+                Controls.Add(satir);
+                satir.BringToFront();
+                _modernSatirlar[i] = satir;
             }
 
             MenuyuHizala();
+        }
 
-            void Lnk_MouseEnter(object s, EventArgs ev)
-            {
-                LinkLabel l = (LinkLabel)s;
-                l.BackColor = hoverZemin;
-                l.LinkColor = hoverYazi;
-                l.Cursor = Cursors.Hand;
-            }
+        private Panel ModernHaftaSatiriOlustur(int haftaNo)
+        {
+            Color zeminNormal = Color.FromArgb(210, 10, 22, 42);
+            Color zeminHoverAna = Color.FromArgb(240, 14, 165, 233);
+            Color zeminHoverOk = Color.FromArgb(240, 2, 132, 199);
+            Color kenarNormal = Color.FromArgb(105, 125, 211, 252);
+            Color kenarHover = Color.FromArgb(230, 186, 230, 253);
+            Color yaziNormal = Color.FromArgb(240, 249, 255);
+            Color numaraRenk = Color.FromArgb(56, 189, 248);
 
-            void Lnk_MouseLeave(object s, EventArgs ev)
+            bool hoverAna = false;
+            bool hoverOk = false;
+
+            Panel satir = new Panel
             {
-                LinkLabel l = (LinkLabel)s;
-                l.BackColor = normalZemin;
-                l.LinkColor = normalYazi;
-            }
+                Size = new Size(240, 44),
+                BackColor = Color.Transparent,
+                Cursor = Cursors.Hand
+            };
+
+            satir.GetType().GetProperty("DoubleBuffered",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.SetValue(satir, true, null);
+
+            satir.Paint += (s, e) =>
+            {
+                Graphics g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+
+                Rectangle rect = new Rectangle(1, 1, satir.Width - 3, satir.Height - 3);
+                int r = Math.Max(10, satir.Height / 4);
+                int okGen = _aktifOkGenislik;
+                int ayiracX = satir.Width - okGen;
+
+                using GraphicsPath path = ModernKartPanel.YuvarlakKoseYolu(rect, r);
+
+                // Ana yarı saydam cam zemin
+                using (SolidBrush brZemin = new SolidBrush(zeminNormal))
+                    g.FillPath(brZemin, path);
+
+                // Sol bölüm hover dolgusu
+                if (hoverAna)
+                {
+                    Region eskiClip = g.Clip;
+                    g.SetClip(path);
+                    using (SolidBrush brHover = new SolidBrush(zeminHoverAna))
+                        g.FillRectangle(brHover, 0, 0, ayiracX, satir.Height);
+                    g.Clip = eskiClip;
+                }
+
+                // Sağ ok bölümü hover dolgusu
+                if (hoverOk)
+                {
+                    Region eskiClip = g.Clip;
+                    g.SetClip(path);
+                    using (SolidBrush brHoverOk = new SolidBrush(zeminHoverOk))
+                        g.FillRectangle(brHoverOk, ayiracX, 0, okGen + 2, satir.Height);
+                    g.Clip = eskiClip;
+                }
+
+                // Sol kenarda ince parlak vurgu çizgisi
+                int vurguX = Math.Max(10, satir.Height / 4);
+                int vurguY = Math.Max(8, satir.Height / 4);
+                int vurguW = satir.Height >= 52 ? 4 : 3;
+                using (SolidBrush brVurgu = new SolidBrush(hoverAna ? Color.White : numaraRenk))
+                    g.FillRectangle(brVurgu, vurguX, vurguY, vurguW, satir.Height - 2 * vurguY);
+
+                // İnce dikey ayraç
+                using (Pen pAyirac = new Pen(Color.FromArgb(hoverAna || hoverOk ? 130 : 70, 186, 230, 253), 1.1f))
+                    g.DrawLine(pAyirac, ayiracX, 9, ayiracX, satir.Height - 9);
+
+                // Dış çerçeve
+                using (Pen pKenar = new Pen(hoverAna || hoverOk ? kenarHover : kenarNormal, 1.25f))
+                    g.DrawPath(pKenar, path);
+
+                // "Hafta X" yazısı
+                Rectangle yaziAlan = new Rectangle(vurguX + vurguW + 10, 0, ayiracX - (vurguX + vurguW + 12), satir.Height);
+                using (Font f = new Font("Segoe UI Semibold", _aktifFontBoyutu, FontStyle.Bold))
+                {
+                    TextRenderer.DrawText(
+                        g,
+                        $"Hafta {haftaNo}",
+                        f,
+                        yaziAlan,
+                        yaziNormal,
+                        TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                }
+
+                // Sağ "▾" simgesi
+                Rectangle okAlan = new Rectangle(ayiracX, 0, okGen, satir.Height);
+                using (Font fOk = new Font("Segoe UI", _aktifFontBoyutu * 0.92f, FontStyle.Bold))
+                {
+                    TextRenderer.DrawText(
+                        g,
+                        "▾",
+                        fOk,
+                        okAlan,
+                        hoverOk ? Color.White : Color.FromArgb(215, 186, 230, 253),
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
+            };
+
+            satir.MouseMove += (s, e) =>
+            {
+                bool yeniOk = e.X >= satir.Width - _aktifOkGenislik;
+                bool yeniAna = !yeniOk;
+                if (yeniAna != hoverAna || yeniOk != hoverOk)
+                {
+                    hoverAna = yeniAna;
+                    hoverOk = yeniOk;
+                    satir.Invalidate();
+                }
+            };
+
+            satir.MouseLeave += (s, e) =>
+            {
+                if (hoverAna || hoverOk)
+                {
+                    hoverAna = false;
+                    hoverOk = false;
+                    satir.Invalidate();
+                }
+            };
+
+            satir.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (e.X >= satir.Width - _aktifOkGenislik)
+                {
+                    ContextMenuStrip menu = FormGezintiYardimcisi.HaftaOdevMenusuOlustur(this, haftaNo);
+                    menu.Show(satir, new Point(0, satir.Height + 3));
+                }
+                else
+                {
+                    HaftayiAc(haftaNo);
+                }
+            };
+
+            return satir;
         }
 
         private void MenuyuHizala()
         {
-            int aktifAdet = 0;
-            int linkYukseklik = 34;
+            int aktifAdet = _modernSatirlar.Length;
+            if (ClientSize.Width <= 0 || ClientSize.Height <= 0) return;
 
-            for (int i = 0; i < _haftaLinkleri.Length; i++)
+            double olcek = Math.Clamp(Math.Min(ClientSize.Width / 1250.0, ClientSize.Height / 720.0), 0.95, 1.55);
+            int genislik = (int)Math.Round(240 * olcek);
+            int bosluk = (int)Math.Round(10 * olcek);
+            int ustAltPay = Math.Max(48, (int)Math.Round(ClientSize.Height * 0.08));
+            int uygunDikeyAlan = Math.Max(440, ClientSize.Height - 2 * ustAltPay);
+
+            int satirYukseklik = Math.Clamp(
+                (uygunDikeyAlan - (aktifAdet - 1) * bosluk) / aktifAdet,
+                40,
+                64);
+            int aralikY = satirYukseklik + bosluk;
+            int toplamYukseklik = ((aktifAdet - 1) * aralikY) + satirYukseklik;
+
+            _aktifOkGenislik = Math.Clamp((int)Math.Round(42 * olcek), 38, 60);
+            _aktifFontBoyutu = Math.Clamp((float)(10.8 * olcek), 10.5f, 14.5f);
+
+            int sagKenarPayi = Math.Max(28, (int)(ClientSize.Width * 0.032));
+            int baslangicX = Math.Max(16, ClientSize.Width - genislik - sagKenarPayi);
+            int baslangicY = Math.Max(24, (ClientSize.Height - toplamYukseklik) / 2);
+
+            for (int i = 0; i < aktifAdet; i++)
             {
-                if (_haftaLinkleri[i] != null)
+                if (_modernSatirlar[i] != null)
                 {
-                    aktifAdet++;
-                    linkYukseklik = _haftaLinkleri[i].Height;
-                }
-            }
-
-            if (aktifAdet == 0) return;
-
-            int sagKenarPayi = Math.Max(28, (int)(this.ClientSize.Width * 0.025));
-            int okGenislik = 36;
-            int genislik = (_haftaLinkleri[0]?.Width ?? 168) + okGenislik;
-            int baslangicX = Math.Max(16, this.ClientSize.Width - genislik - sagKenarPayi);
-
-            int uygunDikeyAlan = Math.Max(360, this.ClientSize.Height - 160);
-            int aralikY = Math.Max(linkYukseklik + 4, Math.Min(48, uygunDikeyAlan / aktifAdet));
-            int toplamYukseklik = ((aktifAdet - 1) * aralikY) + linkYukseklik;
-            int baslangicY = Math.Max(70, (this.ClientSize.Height - toplamYukseklik) / 2);
-
-            for (int i = 0; i < _haftaLinkleri.Length; i++)
-            {
-                if (_haftaLinkleri[i] != null)
-                {
-                    int y = baslangicY + (i * aralikY);
-                    _haftaLinkleri[i].Location = new Point(baslangicX, y);
-                    if (_altMenuButonlari[i] != null)
-                        _altMenuButonlari[i].Location = new Point(_haftaLinkleri[i].Right + 2, y);
+                    _modernSatirlar[i].Size = new Size(genislik, satirYukseklik);
+                    _modernSatirlar[i].Location = new Point(baslangicX, baslangicY + (i * aralikY));
+                    _modernSatirlar[i].Invalidate();
                 }
             }
         }
 
-        private void HaftaLinki_Click(object sender, EventArgs e)
+        private void HaftayiAc(int haftaNo)
         {
-            LinkLabel tiklanan = sender as LinkLabel;
-            if (tiklanan?.Tag == null) return;
-
-            int haftaNo = Convert.ToInt32(tiklanan.Tag);
-
             switch (haftaNo)
             {
                 case 1:
@@ -228,9 +337,6 @@ namespace GoruntuIsleme
                 case 6:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev1());
                     break;
-
-
-                
                 case 7:
                     FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev1());
                     break;
