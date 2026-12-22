@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace GoruntuIsleme
@@ -399,6 +400,41 @@ namespace GoruntuIsleme
         // Program tarafından (geçiş / Ana Menü butonu) kapatılmakta olan formlar
         private static readonly HashSet<Form> _kapanmaktaOlanFormlar = new HashSet<Form>();
 
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private const int DWMWA_TRANSITIONS_FORCEDISABLED = 3;
+
+        /// <summary>
+        /// Windows DWM pencere açılış/kapanış animasyonunu kapatarak formlar arası geçişin
+        /// aynı pencere içinde sekme/sayfa değiştirir gibi anlık olmasını sağlar.
+        /// </summary>
+        private static void PencereAnimasyonunuKapat(Form form)
+        {
+            if (form == null || form.IsDisposed) return;
+
+            void Uygula()
+            {
+                try
+                {
+                    if (form.IsHandleCreated && !form.IsDisposed)
+                    {
+                        int devreDisi = 1;
+                        _ = DwmSetWindowAttribute(form.Handle, DWMWA_TRANSITIONS_FORCEDISABLED, ref devreDisi, sizeof(int));
+                    }
+                }
+                catch
+                {
+                    // DWM desteklemeyen ortamlarda sessizce devam et
+                }
+            }
+
+            if (form.IsHandleCreated)
+                Uygula();
+            else
+                form.HandleCreated += (s, e) => Uygula();
+        }
+
         public static void FormuHazirla(Form form)
         {
             form.AutoScaleMode = AutoScaleMode.None;
@@ -407,6 +443,7 @@ namespace GoruntuIsleme
             form.StartPosition = FormStartPosition.CenterScreen;
             form.BackColor = TemaZemin;
 
+            PencereAnimasyonunuKapat(form);
             AnaMenuyeDonusBagla(form);
         }
 
@@ -789,21 +826,19 @@ namespace GoruntuIsleme
             }
 
             AnaMenuyeDonusBagla(hedefForm);
+            PencereAnimasyonunuKapat(mevcutForm);
+            PencereAnimasyonunuKapat(hedefForm);
+
             hedefForm.FormBorderStyle = FormBorderStyle.Sizable;
             hedefForm.MaximizeBox = true;
             hedefForm.StartPosition = FormStartPosition.Manual;
+            hedefForm.Bounds = mevcutForm.WindowState == FormWindowState.Normal
+                ? mevcutForm.Bounds
+                : mevcutForm.RestoreBounds;
             hedefForm.WindowState = mevcutForm.WindowState;
 
-            if (mevcutForm.WindowState == FormWindowState.Normal)
-            {
-                hedefForm.Bounds = mevcutForm.Bounds;
-            }
-            else
-            {
-                hedefForm.Bounds = mevcutForm.RestoreBounds;
-            }
-
             hedefForm.Show();
+            hedefForm.Update();
 
             GecisteFormuKapat(mevcutForm);
         }
@@ -1096,11 +1131,18 @@ namespace GoruntuIsleme
         public static void AnaFormaDon(Form mevcutForm)
         {
             Form1 anaForm = AnaFormuBul(mevcutForm) ?? new Form1();
+            PencereAnimasyonunuKapat(mevcutForm);
+            PencereAnimasyonunuKapat(anaForm);
+
             anaForm.StartPosition = FormStartPosition.Manual;
-            anaForm.Location = mevcutForm.Location;
-            anaForm.Size = mevcutForm.Size;
+            anaForm.Bounds = mevcutForm.WindowState == FormWindowState.Normal
+                ? mevcutForm.Bounds
+                : mevcutForm.RestoreBounds;
+            anaForm.WindowState = mevcutForm.WindowState;
+
             anaForm.Show();
             anaForm.BringToFront();
+            anaForm.Update();
 
             if (mevcutForm != anaForm)
                 GecisteFormuKapat(mevcutForm);
