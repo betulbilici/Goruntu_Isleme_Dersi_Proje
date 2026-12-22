@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -13,7 +13,7 @@ namespace GoruntuIsleme
         private PictureBox pbOrijinal, pbSonuc;
         private Label lblBoyut, lblSonucDurum, lblEnIyiResim, lblTekCumleAciklama, lblEsikDeger;
         private ComboBox cmbAlgoritma;
-        private TrackBar trkEsik;
+        private ModernSurgu trkEsik;
         private Button btnUygula;
 
         private Bitmap _orijinalBitmap;
@@ -31,10 +31,6 @@ namespace GoruntuIsleme
         public Hafta7Odev3()
         {
             Text = "Hafta 7 - Ödev 3 | Hafta 6 ve 7 Algoritmaları ve En İyi Kullanım Analizi";
-            Size = new Size(1410, 820);
-            MinimumSize = new Size(1200, 740);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -44,74 +40,13 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 376,
-                BackColor = Color.White,
-                Padding = new Padding(16)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 7 - Ödev 3 | Hafta 6 ve 7 Algoritmaları Test ve Yorum Platformu",
+                "< Ödev 2", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev2()),
+                "Ödev 4 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev4()));
 
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 415,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnSonraki = StilButon("Ödev 4 →", RenkMavi, Color.White, 110, 36);
-            btnSonraki.Margin = new Padding(8, 0, 0, 0);
-            btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev4());
-            pnlNavButonlar.Controls.Add(btnSonraki);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.FlatAppearance.BorderSize = 1;
-            btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 2", Color.White, RenkMavi, 110, 36);
-            btnOnceki.FlatAppearance.BorderSize = 1;
-            btnOnceki.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev2());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 7 • Ödev 3",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Hafta 6 ve 7 Algoritmaları Test ve Yorum Platformu",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 19)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 376);
 
             int icGen = 340;
 
@@ -148,13 +83,14 @@ namespace GoruntuIsleme
             };
             cmbAlgoritma.Items.AddRange(new object[]
             {
-                "1. Mean (Ortalama) Yumuşatma",
-                "2. Median (Ortanca) Filtresi",
-                "3. Gauss (Gaussian) Yumuşatma",
-                "4. Laplacian / Kenar Netleştirme",
+                "1. Kenar Görüntüsüyle Netleştirme (Unsharp Mask)",
+                "2. Normalizasyonlu Netleştirme (0–255 Germe)",
+                "3. Compass Kenar Bulma (Prewitt 8 Yön)",
+                "4. Laplacian / Matris Netleştirme",
                 "5. Sobel Kenar Bulma (3×3)",
                 "6. Prewitt Kenar Bulma (3×3)",
-                "7. Roberts Cross Kenar Bulma (2×2)"
+                "7. Roberts Cross Kenar Bulma (2×2)",
+                "8. Canny Kenar Bulma (Çok Aşamalı)"
             });
             cmbAlgoritma.SelectedIndex = 4;
             cmbAlgoritma.SelectedIndexChanged += async (s, e) =>
@@ -189,12 +125,10 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblEsikDeger);
 
-            trkEsik = new TrackBar
+            trkEsik = new ModernSurgu
             {
                 Location = new Point(18, 218),
                 Width = icGen,
-                Height = 36,
-                AutoSize = false,
                 Minimum = 0,
                 Maximum = 150,
                 Value = 40,
@@ -203,13 +137,7 @@ namespace GoruntuIsleme
             trkEsik.Scroll += (s, e) => lblEsikDeger.Text = $"Kenar Eşik Değeri: {trkEsik.Value}";
             pnlSag.Controls.Add(trkEsik);
 
-            Panel pnlYorum = new Panel
-            {
-                Location = new Point(18, 264),
-                Size = new Size(icGen, 445),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
+            ModernKartPanel pnlYorum = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(18, 260), new Size(icGen, 390));
             pnlSag.Controls.Add(pnlYorum);
 
             Label lblKartBaslik = new Label
@@ -217,6 +145,7 @@ namespace GoruntuIsleme
                 Text = "SONUÇ VE SEBEP ANALİZİ",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -226,6 +155,7 @@ namespace GoruntuIsleme
             {
                 Font = new Font("Segoe UI", 8.9f, FontStyle.Bold),
                 ForeColor = RenkMavi,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
                 Size = new Size(icGen - 24, 62)
             };
@@ -235,8 +165,9 @@ namespace GoruntuIsleme
             {
                 Font = new Font("Segoe UI", 8.8f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 104),
-                Size = new Size(icGen - 24, 330)
+                Size = new Size(icGen - 24, 275)
             };
             pnlYorum.Controls.Add(lblTekCumleAciklama);
             AciklamayiGuncelle();
@@ -246,12 +177,13 @@ namespace GoruntuIsleme
                 Dock = DockStyle.Fill,
                 ColumnCount = 1,
                 RowCount = 2,
-                Padding = new Padding(14, 4, 14, 14)
+                BackColor = FormGezintiYardimcisi.TemaZemin,
+                Padding = new Padding(12, 8, 12, 12)
             };
-            tblAna.RowStyles.Add(new RowStyle(SizeType.Percent, 58f));
-            tblAna.RowStyles.Add(new RowStyle(SizeType.Percent, 42f));
+            tblAna.RowStyles.Add(new RowStyle(SizeType.Percent, 56f));
+            tblAna.RowStyles.Add(new RowStyle(SizeType.Percent, 44f));
             Controls.Add(tblAna);
-            tblAna.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tblAna);
 
             TableLayoutPanel tblGoruntu = new TableLayoutPanel
             {
@@ -267,20 +199,20 @@ namespace GoruntuIsleme
             tblGoruntu.Controls.Add(KartOlustur("En İyi Örnek Görüntü", "0×0", out pbOrijinal, out lblBoyut), 0, 0);
             tblGoruntu.Controls.Add(KartOlustur("Uygulanan Algoritma Çıktısı", "Hazır", out pbSonuc, out lblSonucDurum), 1, 0);
 
-            Panel pnlTabloKart = new Panel
+            ModernKartPanel pnlTabloKart = new ModernKartPanel
             {
                 Dock = DockStyle.Fill,
-                BackColor = RenkKart,
-                Margin = new Padding(6, 6, 6, 0),
-                Padding = new Padding(10)
+                Margin = new Padding(8, 8, 8, 0),
+                Padding = new Padding(14)
             };
             tblAna.Controls.Add(pnlTabloKart, 0, 1);
 
             Label lblTabloBaslik = new Label
             {
                 Text = "Hafta 6 ve 7 Algoritmaları – En İyi Görüntü Türü ve Tek Cümlelik Sebep Özeti",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = Color.White,
                 Dock = DockStyle.Top,
                 Height = 24
             };
@@ -313,6 +245,7 @@ namespace GoruntuIsleme
             dgvOzet.ColumnHeadersDefaultCellStyle.SelectionForeColor = RenkLacivert;
             dgvOzet.ColumnHeadersDefaultCellStyle.Font = new Font("Segoe UI", 8.8f, FontStyle.Bold);
             dgvOzet.EnableHeadersVisualStyles = false;
+            dgvOzet.GridColor = FormGezintiYardimcisi.KartKenar;
 
             dgvOzet.Columns.Add("Algoritma", "Algoritma");
             dgvOzet.Columns.Add("EnIyiResim", "En İyi Sonuç Verdiği Görüntü");
@@ -321,13 +254,14 @@ namespace GoruntuIsleme
             dgvOzet.Columns[1].FillWeight = 24;
             dgvOzet.Columns[2].FillWeight = 56;
 
-            dgvOzet.Rows.Add("1. Mean (Ortalama)", "Hafif grenli manzara / arka plan", "Komşu piksellerin aritmetik ortalamasını alarak ince yüzey pürüzlerini ve hafif rastgele gürültüyü homojen biçimde yumuşatır.");
-            dgvOzet.Rows.Add("2. Median (Ortanca)", "Tuz-biber (Salt-Pepper) gürültülü resim", "Sıralamadaki ortanca pikseli seçtiği için uç siyah-beyaz gürültü noktalarını kenarları bulanıklaştırmadan tamamen temizler.");
-            dgvOzet.Rows.Add("3. Gauss Yumuşatma", "Portre / cilt dokusu ve doğal sahneler", "Merkez piksele daha yüksek ağırlık veren çan eğrisi dağılımı sayesinde doğal geçişleri bozmadan yumuşak bir bulanıklık sağlar.");
-            dgvOzet.Rows.Add("4. Laplacian Netleştirme", "Hafif bulanık yazı, doku ve makro çekim", "İkinci derece türevle ani parlaklık değişimlerini güçlendirerek bulanıklaşmış kenar ve ince detayları tekrar keskinleştirir.");
+            dgvOzet.Rows.Add("1. Kenar Görüntüsüyle Netleştirme (Unsharp)", "Hafif bulanık fotoğraf, yazı ve makro çekim", "Orijinal − bulanık farkı olan kenar görüntüsünü k katsayısıyla orijinale ekleyerek yalnızca kenarları güçlendirir, düz alanlara dokunmaz.");
+            dgvOzet.Rows.Add("2. Normalizasyonlu Netleştirme", "Düşük kontrastlı, bulanık sahneler", "Netleştirme sonrası taşan veya kırpılan değerleri kayıp olmadan 0–255 aralığına doğrusal olarak yeniden ölçekler.");
+            dgvOzet.Rows.Add("3. Compass (Prewitt 8 Yön)", "Bina, köprü ve çok yönlü çizgi yapıları", "8 yönlü sıfır toplamlı matristen en yüksek pozitif tepkiyi seçtiği için kenarların yönünü de düz zeminde yanlış kenar üretmeden bulur.");
+            dgvOzet.Rows.Add("4. Laplacian / Matris Netleştirme", "Hafif bulanık yazı, doku ve makro çekim", "İkinci derece türevle ani parlaklık değişimlerini güçlendirerek bulanıklaşmış kenar ve ince detayları tekrar keskinleştirir.");
             dgvOzet.Rows.Add("5. Sobel (3×3)", "Doğal manzara ve nesne silüetleri", "Merkez satır ve sütuna 2 kat ağırlık vererek hem gürültüyü bastırır hem de yatay-dikey-eğik kenarları güçlü biçimde çıkarır.");
             dgvOzet.Rows.Add("6. Prewitt (3×3)", "Bina, pencere ve geometrik yapılar", "Komşu piksellere eşit ağırlık vererek keskin dikey ve yatay mimari hatları hızlı ve net biçimde ayrıştırır.");
             dgvOzet.Rows.Add("7. Roberts Cross (2×2)", "Yüksek kontrastlı çapraz hat / grafik", "2×2 çapraz piksel farklarını kullandığı için yüksek kontrastlı ve keskin köşeli görüntülerde en ince kenarları en hızlı şekilde bulur.");
+            dgvOzet.Rows.Add("8. Canny (Çok Aşamalı)", "Gürültülü veya dokulu fotoğraflar", "Gauss yumuşatma, non-maximum suppression ve histerezis eşikleme sayesinde tek piksel kalınlığında ve sürekli kenarlar üretir.");
 
             dgvOzet.CellClick += (s, e) =>
             {
@@ -367,25 +301,26 @@ namespace GoruntuIsleme
                 switch (idx)
                 {
                     case 0:
-                        using (LinearGradientBrush sky = new LinearGradientBrush(new Rectangle(0, 0, w, h), Color.FromArgb(125, 211, 252), Color.FromArgb(209, 250, 229), LinearGradientMode.Vertical))
-                            g.FillRectangle(sky, 0, 0, w, h);
-                        for (int i = 0; i < 3500; i++)
-                            g.FillRectangle(new SolidBrush(Color.FromArgb(35, rnd.Next(256), rnd.Next(256), rnd.Next(256))), rnd.Next(w), rnd.Next(h), 3, 3);
+                        g.Clear(Color.White);
+                        using (Font f = new Font("Segoe UI", 30f, FontStyle.Bold))
+                            g.DrawString("UNSHARP 2026", f, Brushes.DimGray, 70, 118);
                         break;
                     case 1:
-                        g.Clear(Color.FromArgb(226, 232, 240));
-                        g.FillRectangle(Brushes.SlateGray, 90, 65, 340, 190);
-                        for (int i = 0; i < 4500; i++)
-                        {
-                            Brush b = (i % 2 == 0) ? Brushes.White : Brushes.Black;
-                            g.FillRectangle(b, rnd.Next(w), rnd.Next(h), 3, 3);
-                        }
+                        using (LinearGradientBrush sky = new LinearGradientBrush(new Rectangle(0, 0, w, h), Color.FromArgb(125, 211, 252), Color.FromArgb(209, 250, 229), LinearGradientMode.Vertical))
+                            g.FillRectangle(sky, 0, 0, w, h);
+                        g.FillPolygon(Brushes.SlateGray, new[] { new Point(0, 240), new Point(140, 120), new Point(290, 200), new Point(410, 100), new Point(w, 240) });
+                        g.FillRectangle(Brushes.ForestGreen, 0, 225, w, h - 225);
                         break;
                     case 2:
-                        g.Clear(Color.FromArgb(241, 245, 249));
-                        g.FillEllipse(new SolidBrush(Color.FromArgb(253, 214, 186)), w / 2 - 80, 48, 160, 210);
-                        g.FillEllipse(Brushes.DarkSlateGray, w / 2 - 38, 118, 22, 14);
-                        g.FillEllipse(Brushes.DarkSlateGray, w / 2 + 16, 118, 22, 14);
+                        g.Clear(Color.FromArgb(20, 24, 32));
+                        using (Pen p = new Pen(Color.White, 5f))
+                        {
+                            g.DrawLine(p, 60, 250, w - 60, 250);
+                            g.DrawLine(p, 60, 80, w - 60, 80);
+                            g.DrawLine(p, 60, 80, w - 60, 250);
+                            g.DrawLine(p, w - 60, 80, 60, 250);
+                            g.DrawArc(p, 60, 40, w - 120, 200, 180, 180);
+                        }
                         break;
                     case 3:
                         g.Clear(Color.White);
@@ -424,16 +359,16 @@ namespace GoruntuIsleme
             switch (cmbAlgoritma.SelectedIndex)
             {
                 case 0:
-                    lblEnIyiResim.Text = "En İyi Örnek:\nHafif Grenli Manzara / Arka Plan";
-                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nKomşu piksellerin aritmetik ortalamasını alarak ince yüzey pürüzlerini ve hafif rastgele gürültüyü homojen biçimde yumuşatır.\n\n• Not: Keskin kenarlı yazılarda harf sınırlarını bulandırabilir.";
+                    lblEnIyiResim.Text = "En İyi Örnek:\nHafif Bulanık Fotoğraf, Yazı ve Makro Çekim";
+                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nOrijinal − bulanık farkı olan kenar görüntüsünü k katsayısıyla orijinale ekleyerek yalnızca kenarları güçlendirir.\n\n• Not: Hafta 6 Unsharp Mask: f + k·(f − f_bulanık).";
                     break;
                 case 1:
-                    lblEnIyiResim.Text = "En İyi Örnek:\nTuz-Biber Gürültülü Resim";
-                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nSıralamadaki ortanca (median) pikseli seçtiği için uç siyah-beyaz gürültü noktalarını kenarları bulanıklaştırmadan tamamen temizler.\n\n• Not: Doğrusal olmayan yapısı sayesinde kenar keskinliğini korur.";
+                    lblEnIyiResim.Text = "En İyi Örnek:\nDüşük Kontrastlı, Bulanık Sahneler";
+                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nNetleştirme sonrası 0–255 dışına taşan değerleri kırpmadan min–max doğrusal germe ile yeniden ölçekler.\n\n• Not: Detay kaybı olmadan tüm dinamik aralığı korur.";
                     break;
                 case 2:
-                    lblEnIyiResim.Text = "En İyi Örnek:\nPortre / Cilt Dokusu ve Doğal Sahneler";
-                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nMerkez piksele daha yüksek ağırlık veren çan eğrisi dağılımı sayesinde doğal geçişleri bozmadan yumuşak bir bulanıklık sağlar.\n\n• Not: Kenar bulma öncesi gürültü bastırma adımı olarak da idealdir.";
+                    lblEnIyiResim.Text = "En İyi Örnek:\nBina, Köprü ve Çok Yönlü Çizgi Yapıları";
+                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\n8 yönlü sıfır toplamlı Prewitt Compass matrislerinden en yüksek pozitif tepkiyi seçerek her yöndeki kenarı düz zeminde yanlış kenar üretmeden bulur.\n\n• Not: Her matris tek yöne duyarlıdır.";
                     break;
                 case 3:
                     lblEnIyiResim.Text = "En İyi Örnek:\nHafif Bulanık Yazı ve Makro Çekim";
@@ -447,39 +382,25 @@ namespace GoruntuIsleme
                     lblEnIyiResim.Text = "En İyi Örnek:\nBina, Pencere ve Geometrik Yapılar";
                     lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nKomşu piksellere eşit ağırlık vererek keskin dikey ve yatay mimari hatları hızlı ve net biçimde ayrıştırır.\n\n• Not: Sobel'e göre gürültüye biraz daha duyarlıdır.";
                     break;
-                default:
+                case 6:
                     lblEnIyiResim.Text = "En İyi Örnek:\nYüksek Kontrastlı Çapraz Hat / Grafik";
                     lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\n2×2 çapraz piksel farklarını kullandığı için yüksek kontrastlı ve keskin köşeli görüntülerde en ince kenarları en hızlı şekilde bulur.\n\n• Not: Bulanık görüntülerde kenarları yakalamakta zorlanır.";
+                    break;
+                default:
+                    lblEnIyiResim.Text = "En İyi Örnek:\nGürültülü veya Dokulu Fotoğraflar";
+                    lblTekCumleAciklama.Text = "Tek Cümlelik Sebep:\nGauss yumuşatma, non-maximum suppression ve histerezis eşikleme sayesinde tek piksel kalınlığında ve sürekli kenarlar üretir.\n\n• Not: Çift eşikleme ile gürültüye karşı en dayanıklı kenar bulucudur.";
                     break;
             }
         }
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = RenkKart, Margin = new Padding(6), Padding = new Padding(10) };
-            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Color.Transparent };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label { Text = rozetMetin, Font = new Font("Segoe UI", 8f, FontStyle.Bold), ForeColor = RenkMavi, BackColor = RenkAcikMavi, AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(5, 2, 5, 2) };
-            pnlKartUst.Controls.Add(lblRozet);
-
-            Label lbl = new Label { Text = baslik, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = RenkMetinKoyu, Dock = DockStyle.Left, AutoSize = true };
-            pnlKartUst.Controls.Add(lbl);
-
-            pb = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(248, 250, 252) };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
-            return kart;
+            return FormGezintiYardimcisi.ModernResimKartiOlustur(baslik, rozetMetin, RenkAcikMavi, RenkMavi, out pb, out _, out lblRozet);
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, arkaPlan == RenkMavi, genislik, yukseklik);
-
-            Button btn = new Button { Text = metin, Size = new Size(genislik, yukseklik), BackColor = arkaPlan, ForeColor = yaziRengi, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         private static void GorseliAta(PictureBox pb, Bitmap yeni, bool disposeOld = true)
@@ -558,55 +479,80 @@ namespace GoruntuIsleme
 
                 if (secim == 0)
                 {
+                    const double kNet = 1.5;
                     for (int y = 1; y < h - 1; y++)
                         for (int x = 1; x < w - 1; x++)
                         {
-                            int sB = 0, sG = 0, sR = 0;
-                            for (int j = -1; j <= 1; j++)
-                                for (int i = -1; i <= 1; i++)
-                                {
-                                    int idx = (y + j) * stride + (x + i) * 3;
-                                    sB += src[idx]; sG += src[idx + 1]; sR += src[idx + 2];
-                                }
                             int dIdx = y * stride + x * 3;
-                            dst[dIdx] = (byte)(sB / 9); dst[dIdx + 1] = (byte)(sG / 9); dst[dIdx + 2] = (byte)(sR / 9);
+                            for (int c = 0; c < 3; c++)
+                            {
+                                int toplam = 0;
+                                for (int j = -1; j <= 1; j++)
+                                    for (int i = -1; i <= 1; i++)
+                                        toplam += src[(y + j) * stride + (x + i) * 3 + c];
+                                double ort = toplam / 9.0;
+                                double net = src[dIdx + c] + kNet * (src[dIdx + c] - ort);
+                                dst[dIdx + c] = (byte)Math.Clamp((int)Math.Round(net), 0, 255);
+                            }
                         }
                 }
                 else if (secim == 1)
                 {
-                    int[] bArr = new int[9], gArr = new int[9], rArr = new int[9];
+                    double[] ham = new double[stride * h];
+                    double enKucuk = double.MaxValue, enBuyuk = double.MinValue;
                     for (int y = 1; y < h - 1; y++)
                         for (int x = 1; x < w - 1; x++)
                         {
-                            int k = 0;
-                            for (int j = -1; j <= 1; j++)
-                                for (int i = -1; i <= 1; i++)
-                                {
-                                    int idx = (y + j) * stride + (x + i) * 3;
-                                    bArr[k] = src[idx]; gArr[k] = src[idx + 1]; rArr[k] = src[idx + 2];
-                                    k++;
-                                }
-                            Array.Sort(bArr); Array.Sort(gArr); Array.Sort(rArr);
                             int dIdx = y * stride + x * 3;
-                            dst[dIdx] = (byte)bArr[4]; dst[dIdx + 1] = (byte)gArr[4]; dst[dIdx + 2] = (byte)rArr[4];
+                            for (int c = 0; c < 3; c++)
+                            {
+                                int toplam = 0;
+                                for (int j = -1; j <= 1; j++)
+                                    for (int i = -1; i <= 1; i++)
+                                        toplam += src[(y + j) * stride + (x + i) * 3 + c];
+                                double net = src[dIdx + c] + 2.0 * (src[dIdx + c] - toplam / 9.0);
+                                ham[dIdx + c] = net;
+                                if (net < enKucuk) enKucuk = net;
+                                if (net > enBuyuk) enBuyuk = net;
+                            }
+                        }
+                    double aralik = Math.Max(1e-6, enBuyuk - enKucuk);
+                    for (int y = 1; y < h - 1; y++)
+                        for (int x = 1; x < w - 1; x++)
+                        {
+                            int dIdx = y * stride + x * 3;
+                            for (int c = 0; c < 3; c++)
+                                dst[dIdx + c] = (byte)Math.Clamp((int)Math.Round((ham[dIdx + c] - enKucuk) * 255.0 / aralik), 0, 255);
                         }
                 }
                 else if (secim == 2)
                 {
-                    int[,] gK = { { 1, 2, 1 }, { 2, 4, 2 }, { 1, 2, 1 } };
+                    int[,] cm = {
+                        { -1,  1,  1, -1, -2,  1, -1,  1,  1 },
+                        {  1,  1,  1, -1, -2,  1, -1, -1,  1 },
+                        {  1,  1,  1,  1, -2,  1, -1, -1, -1 },
+                        {  1,  1,  1,  1, -2, -1,  1, -1, -1 },
+                        {  1,  1, -1,  1, -2, -1,  1,  1, -1 },
+                        {  1, -1, -1,  1, -2, -1,  1,  1,  1 },
+                        { -1, -1, -1,  1, -2,  1,  1,  1,  1 },
+                        { -1, -1,  1, -1, -2,  1,  1,  1,  1 }
+                    };
+                    Array.Clear(dst, 0, dst.Length);
                     for (int y = 1; y < h - 1; y++)
                         for (int x = 1; x < w - 1; x++)
                         {
-                            int sB = 0, sG = 0, sR = 0;
-                            for (int j = -1; j <= 1; j++)
-                                for (int i = -1; i <= 1; i++)
-                                {
-                                    int wgt = gK[j + 1, i + 1];
-                                    int idx = (y + j) * stride + (x + i) * 3;
-                                    sB += src[idx] * wgt; sG += src[idx + 1] * wgt; sR += src[idx + 2] * wgt;
-                                }
+                            int maxG = 0;
+                            for (int m = 0; m < 8; m++)
+                            {
+                                int g =
+                                    gri[x - 1, y - 1] * cm[m, 0] + gri[x, y - 1] * cm[m, 1] + gri[x + 1, y - 1] * cm[m, 2] +
+                                    gri[x - 1, y] * cm[m, 3] + gri[x, y] * cm[m, 4] + gri[x + 1, y] * cm[m, 5] +
+                                    gri[x - 1, y + 1] * cm[m, 6] + gri[x, y + 1] * cm[m, 7] + gri[x + 1, y + 1] * cm[m, 8];
+                                if (g > maxG) maxG = g;
+                            }
+                            byte v = (byte)(maxG >= esik ? Math.Min(255, maxG) : 0);
                             int dIdx = y * stride + x * 3;
-                            dst[dIdx] = (byte)(sB / 16); dst[dIdx + 1] = (byte)(sG / 16); dst[dIdx + 2] = (byte)(sR / 16);
+                            dst[dIdx] = dst[dIdx + 1] = dst[dIdx + 2] = v;
                         }
                 }
                 else if (secim == 3)
@@ -657,7 +603,7 @@ namespace GoruntuIsleme
                             dst[dIdx] = dst[dIdx + 1] = dst[dIdx + 2] = v;
                         }
                 }
-                else
+                else if (secim == 6)
                 {
                     Array.Clear(dst, 0, dst.Length);
                     for (int y = 0; y < h - 1; y++)
@@ -670,6 +616,17 @@ namespace GoruntuIsleme
                             int dIdx = y * stride + x * 3;
                             dst[dIdx] = dst[dIdx + 1] = dst[dIdx + 2] = v;
                         }
+                }
+                else
+                {
+                    using Bitmap kaynakBmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+                    BitmapData kd = kaynakBmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+                    Marshal.Copy(src, 0, kd.Scan0, src.Length);
+                    kaynakBmp.UnlockBits(kd);
+                    using Bitmap griBmp = BitmapYardimcisi.GriTonaDonustur(kaynakBmp);
+                    using Bitmap bulanikBmp = BitmapYardimcisi.GaussianBlurUygula(griBmp);
+                    int alt = Math.Max(10, esik);
+                    return BitmapYardimcisi.CannyKenarBul(bulanikBmp, alt, alt * 2);
                 }
 
                 Bitmap outBmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);

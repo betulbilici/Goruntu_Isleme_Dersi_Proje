@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
@@ -14,6 +14,7 @@ namespace GoruntuIsleme
         private Label lblOzet;
         private Label lblDurum;
         private ComboBox cmbBoyut;
+        private CheckBox chkGriKilavuz;
         private Bitmap _orijinalBitmap;
         private bool _arayuzHazir;
 
@@ -28,10 +29,6 @@ namespace GoruntuIsleme
         public Hafta5Odev7()
         {
             Text = "Hafta 5 - Ödev 7 | Mod (Tepe Değer) Filtresi";
-            Size = new Size(1280, 780);
-            MinimumSize = new Size(1100, 650);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -41,106 +38,14 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            // Sağ kontrol paneli
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 310,
-                BackColor = Color.White,
-                Padding = new Padding(18)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 5 - Ödev 7 | Mod (Tepe Değer) Filtresi ve Mean / Median Karşılaştırması",
+                "< Ödev 6", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev6()),
+                "Ödev 8 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev8()));
 
-            // Alt durum çubuğu
-            Panel pnlAlt = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 46,
-                BackColor = Color.White,
-                Padding = new Padding(16, 8, 16, 8)
-            };
-            Controls.Add(pnlAlt);
-
-            Label lblAltRozet = new Label
-            {
-                Text = "Tepe Değer",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(10, 5, 10, 5),
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            pnlAlt.Controls.Add(lblAltRozet);
-
-            lblDurum = new Label
-            {
-                Text = "Hazır.",
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                ForeColor = RenkLacivert,
-                Dock = DockStyle.Left,
-                AutoSize = true,
-                Padding = new Padding(4, 6, 0, 0)
-            };
-            pnlAlt.Controls.Add(lblDurum);
-
-            // Üst bar
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 420,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnSonraki = StilButon("Ödev 8 →", RenkMavi, Color.White, 115, 36);
-            btnSonraki.Margin = new Padding(8, 0, 0, 0);
-            btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev8());
-            pnlNavButonlar.Controls.Add(btnSonraki);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 6", Color.White, RenkMavi, 115, 36);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev6());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 5 • Ödev 7",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Mod (Tepe Değer) Filtresi ve Mean / Median Karşılaştırması",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12.2f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 19)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 310);
+            FormGezintiYardimcisi.ModernAltDurumCubuguOlustur(this, "Tepe Değer", out lblDurum, out _);
 
             // Sağ panel kontrolleri
             Label lblPanelBaslik = new Label
@@ -198,14 +103,24 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(cmbBoyut);
 
-            // Sağ panel karşılaştırma ve özet kartı
-            Panel pnlOzet = new Panel
+            chkGriKilavuz = new CheckBox
             {
-                Location = new Point(18, 212),
-                Size = new Size(270, 390),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
+                Text = "Gri Kılavuzlu RGB Modu (Sahte Renk Önler)",
+                Checked = true,
+                Location = new Point(18, 200),
+                AutoSize = true,
+                Font = new Font("Segoe UI", 8.6f),
+                ForeColor = RenkMetinKoyu
             };
+            chkGriKilavuz.CheckedChanged += (s, e) =>
+            {
+                if (_arayuzHazir && _orijinalBitmap != null)
+                    FiltreleriCalistir();
+            };
+            pnlSag.Controls.Add(chkGriKilavuz);
+
+            // Sağ panel karşılaştırma ve özet kartı
+            ModernKartPanel pnlOzet = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(18, 232), new Size(270, 385));
             pnlSag.Controls.Add(pnlOzet);
 
             Label lblOzetBaslik = new Label
@@ -213,6 +128,7 @@ namespace GoruntuIsleme
                 Text = "KARŞILAŞTIRMA VE ÖZET",
                 Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -221,10 +137,11 @@ namespace GoruntuIsleme
             lblOzet = new Label
             {
                 Text = "Hazır.",
-                Font = new Font("Segoe UI", 8.8f),
+                Font = new Font("Segoe UI", 8.7f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
-                Size = new Size(246, 340)
+                Size = new Size(246, 336)
             };
             pnlOzet.Controls.Add(lblOzet);
 
@@ -234,14 +151,15 @@ namespace GoruntuIsleme
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 2,
-                Padding = new Padding(16, 4, 16, 12)
+                BackColor = FormGezintiYardimcisi.TemaZemin,
+                Padding = new Padding(12, 8, 12, 8)
             };
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             tblKartlar.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
             tblKartlar.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
             Controls.Add(tblKartlar);
-            tblKartlar.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tblKartlar);
 
             tblKartlar.Controls.Add(KartOlustur("1. Orijinal (Gürültülü Keskin Bölgeli)", "0×0", out pbOrijinal, out lblBoyut), 0, 0);
             tblKartlar.Controls.Add(KartOlustur("2. Mod (Tepe Değer) Filtresi", "3x3", out pbMod, out lblModDurum), 1, 0);
@@ -253,76 +171,12 @@ namespace GoruntuIsleme
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = RenkKart,
-                Margin = new Padding(8),
-                Padding = new Padding(12)
-            };
-
-            Panel pnlKartUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 28,
-                BackColor = Color.Transparent
-            };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label
-            {
-                Text = rozetMetin,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(6, 3, 6, 3)
-            };
-            pnlKartUst.Controls.Add(lblRozet);
-
-            Label lbl = new Label
-            {
-                Text = baslik,
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Dock = DockStyle.Left,
-                AutoSize = true
-            };
-            pnlKartUst.Controls.Add(lbl);
-
-            pb = new PictureBox
-            {
-                Dock = DockStyle.Fill,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.FromArgb(248, 250, 252)
-            };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
-
-            return kart;
+            return FormGezintiYardimcisi.ModernResimKartiOlustur(baslik, rozetMetin, RenkAcikMavi, RenkMavi, out pb, out _, out lblRozet);
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            bool doluMavi = (arkaPlan == RenkMavi);
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-            {
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
-            }
-
-            Button btn = new Button
-            {
-                Text = metin,
-                Size = new Size(genislik, yukseklik),
-                BackColor = arkaPlan,
-                ForeColor = yaziRengi,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         private int SeciliBoyut()
@@ -435,7 +289,7 @@ namespace GoruntuIsleme
             byte[] origBuf = BitmapOku24(_orijinalBitmap, out int stride);
 
             Stopwatch swMod = Stopwatch.StartNew();
-            byte[] modBuf = ModFiltresiUygula(origBuf, w, h, stride, n);
+            byte[] modBuf = ModFiltresiUygula(origBuf, w, h, stride, n, chkGriKilavuz == null || chkGriKilavuz.Checked);
             swMod.Stop();
 
             Stopwatch swMean = Stopwatch.StartNew();
@@ -477,7 +331,7 @@ namespace GoruntuIsleme
                 "  değer bulunur.";
         }
 
-        private static byte[] ModFiltresiUygula(byte[] kaynak, int w, int h, int stride, int boyut)
+        private static byte[] ModFiltresiUygula(byte[] kaynak, int w, int h, int stride, int boyut, bool griKilavuzlu = true)
         {
             byte[] cikis = new byte[h * stride];
             int yari = boyut / 2;
@@ -486,6 +340,7 @@ namespace GoruntuIsleme
             int[] histB = new int[binSayisi];
             int[] histG = new int[binSayisi];
             int[] histR = new int[binSayisi];
+            int[] histGri = new int[binSayisi];
 
             int[] sumB = new int[binSayisi];
             int[] sumG = new int[binSayisi];
@@ -496,51 +351,105 @@ namespace GoruntuIsleme
                 int rowOut = y * stride;
                 for (int x = 0; x < w; x++)
                 {
-                    Array.Clear(histB, 0, binSayisi);
-                    Array.Clear(histG, 0, binSayisi);
-                    Array.Clear(histR, 0, binSayisi);
-                    Array.Clear(sumB, 0, binSayisi);
-                    Array.Clear(sumG, 0, binSayisi);
-                    Array.Clear(sumR, 0, binSayisi);
-
-                    for (int j = -yari; j <= yari; j++)
-                    {
-                        int ny = Math.Min(h - 1, Math.Max(0, y + j));
-                        int nRow = ny * stride;
-                        for (int i = -yari; i <= yari; i++)
-                        {
-                            int nx = Math.Min(w - 1, Math.Max(0, x + i));
-                            int nIdx = nRow + nx * 3;
-
-                            byte vb = kaynak[nIdx];
-                            byte vg = kaynak[nIdx + 1];
-                            byte vr = kaynak[nIdx + 2];
-
-                            int bb = vb >> 3;
-                            int bg = vg >> 3;
-                            int br = vr >> 3;
-
-                            histB[bb]++; sumB[bb] += vb;
-                            histG[bg]++; sumG[bg] += vg;
-                            histR[br]++; sumR[br] += vr;
-                        }
-                    }
-
-                    int bestBinB = 0, maxCountB = -1;
-                    int bestBinG = 0, maxCountG = -1;
-                    int bestBinR = 0, maxCountR = -1;
-
-                    for (int k = 0; k < binSayisi; k++)
-                    {
-                        if (histB[k] > maxCountB) { maxCountB = histB[k]; bestBinB = k; }
-                        if (histG[k] > maxCountG) { maxCountG = histG[k]; bestBinG = k; }
-                        if (histR[k] > maxCountR) { maxCountR = histR[k]; bestBinR = k; }
-                    }
-
                     int idxOut = rowOut + x * 3;
-                    cikis[idxOut] = Clamp((int)Math.Round(sumB[bestBinB] / (double)maxCountB));
-                    cikis[idxOut + 1] = Clamp((int)Math.Round(sumG[bestBinG] / (double)maxCountG));
-                    cikis[idxOut + 2] = Clamp((int)Math.Round(sumR[bestBinR] / (double)maxCountR));
+                    byte merkezB = kaynak[idxOut];
+                    byte merkezG = kaynak[idxOut + 1];
+                    byte merkezR = kaynak[idxOut + 2];
+
+                    if (griKilavuzlu)
+                    {
+                        Array.Clear(histGri, 0, binSayisi);
+                        Array.Clear(sumB, 0, binSayisi);
+                        Array.Clear(sumG, 0, binSayisi);
+                        Array.Clear(sumR, 0, binSayisi);
+
+                        for (int j = -yari; j <= yari; j++)
+                        {
+                            int ny = Math.Min(h - 1, Math.Max(0, y + j));
+                            int nRow = ny * stride;
+                            for (int i = -yari; i <= yari; i++)
+                            {
+                                int nx = Math.Min(w - 1, Math.Max(0, x + i));
+                                int nIdx = nRow + nx * 3;
+
+                                byte vb = kaynak[nIdx];
+                                byte vg = kaynak[nIdx + 1];
+                                byte vr = kaynak[nIdx + 2];
+                                int bGri = ((vr + vg + vb) / 3) >> 3;
+
+                                histGri[bGri]++;
+                                sumB[bGri] += vb;
+                                sumG[bGri] += vg;
+                                sumR[bGri] += vr;
+                            }
+                        }
+
+                        // Eşitlik durumunda merkez pikselin kümesini koru (sol-üst kaymayı önler)
+                        int merkezBin = ((merkezR + merkezG + merkezB) / 3) >> 3;
+                        int bestBin = merkezBin;
+                        int maxCount = histGri[merkezBin];
+
+                        for (int k = 0; k < binSayisi; k++)
+                        {
+                            if (histGri[k] > maxCount)
+                            {
+                                maxCount = histGri[k];
+                                bestBin = k;
+                            }
+                        }
+
+                        cikis[idxOut] = Clamp((int)Math.Round(sumB[bestBin] / (double)maxCount));
+                        cikis[idxOut + 1] = Clamp((int)Math.Round(sumG[bestBin] / (double)maxCount));
+                        cikis[idxOut + 2] = Clamp((int)Math.Round(sumR[bestBin] / (double)maxCount));
+                    }
+                    else
+                    {
+                        Array.Clear(histB, 0, binSayisi);
+                        Array.Clear(histG, 0, binSayisi);
+                        Array.Clear(histR, 0, binSayisi);
+                        Array.Clear(sumB, 0, binSayisi);
+                        Array.Clear(sumG, 0, binSayisi);
+                        Array.Clear(sumR, 0, binSayisi);
+
+                        for (int j = -yari; j <= yari; j++)
+                        {
+                            int ny = Math.Min(h - 1, Math.Max(0, y + j));
+                            int nRow = ny * stride;
+                            for (int i = -yari; i <= yari; i++)
+                            {
+                                int nx = Math.Min(w - 1, Math.Max(0, x + i));
+                                int nIdx = nRow + nx * 3;
+
+                                byte vb = kaynak[nIdx];
+                                byte vg = kaynak[nIdx + 1];
+                                byte vr = kaynak[nIdx + 2];
+
+                                int bb = vb >> 3;
+                                int bg = vg >> 3;
+                                int br = vr >> 3;
+
+                                histB[bb]++; sumB[bb] += vb;
+                                histG[bg]++; sumG[bg] += vg;
+                                histR[br]++; sumR[br] += vr;
+                            }
+                        }
+
+                        // Eşitlik durumunda merkez pikselin kanal kümesini koru
+                        int bestBinB = merkezB >> 3, maxCountB = histB[bestBinB];
+                        int bestBinG = merkezG >> 3, maxCountG = histG[bestBinG];
+                        int bestBinR = merkezR >> 3, maxCountR = histR[bestBinR];
+
+                        for (int k = 0; k < binSayisi; k++)
+                        {
+                            if (histB[k] > maxCountB) { maxCountB = histB[k]; bestBinB = k; }
+                            if (histG[k] > maxCountG) { maxCountG = histG[k]; bestBinG = k; }
+                            if (histR[k] > maxCountR) { maxCountR = histR[k]; bestBinR = k; }
+                        }
+
+                        cikis[idxOut] = Clamp((int)Math.Round(sumB[bestBinB] / (double)maxCountB));
+                        cikis[idxOut + 1] = Clamp((int)Math.Round(sumG[bestBinG] / (double)maxCountG));
+                        cikis[idxOut + 2] = Clamp((int)Math.Round(sumR[bestBinR] / (double)maxCountR));
+                    }
                 }
             }
             return cikis;

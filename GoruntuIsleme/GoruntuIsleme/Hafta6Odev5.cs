@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -33,10 +33,6 @@ namespace GoruntuIsleme
         public Hafta6Odev5()
         {
             Text = "Hafta 6 - Ödev 5 | Sharpen Tool (Size / Shape / Edge / Intensity)";
-            Size = new Size(1340, 810);
-            MinimumSize = new Size(1160, 740);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -46,70 +42,13 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 356,
-                BackColor = Color.White,
-                Padding = new Padding(16)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 6 - Ödev 5 | Sharpen Tool (Mouse Takip Eden Netleştirme)",
+                "< Ödev 4", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev4()),
+                "Ödev 6 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev6()));
 
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 405,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnSonraki = StilButon("Ödev 6 →", RenkMavi, Color.White, 115, 36);
-            btnSonraki.Margin = new Padding(8, 0, 0, 0);
-            btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev6());
-            pnlNavButonlar.Controls.Add(btnSonraki);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 4", Color.White, RenkMavi, 115, 36);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev4());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 6 • Ödev 5",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Sharpen Tool (Mouse Takip Eden Netleştirme)",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 19)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 356);
 
             int icGen = 320;
 
@@ -203,13 +142,7 @@ namespace GoruntuIsleme
             grpMod.Controls.AddRange(new Control[] { rbModHover, rbModBoya });
 
             // Bilgi Kartı
-            Panel pnlOzet = new Panel
-            {
-                Location = new Point(18, 414),
-                Size = new Size(icGen, 296),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
+            ModernKartPanel pnlOzet = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(18, 414), new Size(icGen, 250));
             pnlSag.Controls.Add(pnlOzet);
 
             Label lblOzetBaslik = new Label
@@ -217,6 +150,7 @@ namespace GoruntuIsleme
                 Text = "DURUM VE KURAL ÖZETİ",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -233,51 +167,21 @@ namespace GoruntuIsleme
                        "• Tekerlek: Size değerini değiştirir.",
                 Font = new Font("Segoe UI", 8.8f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
-                Size = new Size(icGen - 24, 246)
+                Size = new Size(icGen - 24, 200)
             };
             pnlOzet.Controls.Add(lblKoordinat);
 
             // SOL ANA TUVAL KARTI
-            Panel pnlSol = new Panel { Dock = DockStyle.Fill, Padding = new Padding(16, 4, 16, 16) };
+            Panel pnlSol = new Panel { Dock = DockStyle.Fill, BackColor = FormGezintiYardimcisi.TemaZemin, Padding = new Padding(12, 8, 12, 12) };
             Controls.Add(pnlSol);
-            pnlSol.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlSol);
 
-            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(8), Padding = new Padding(12) };
+            ModernKartPanel kart = FormGezintiYardimcisi.ModernResimKartiOlustur(
+                "Sharpen Tool Tuvali (Mouse ile Gezdirin)", "0×0", RenkAcikMavi, RenkMavi, out pbTuval, out _, out lblBoyut);
             pnlSol.Controls.Add(kart);
-
-            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 28, BackColor = Color.Transparent };
-            kart.Controls.Add(pnlKartUst);
-
-            lblBoyut = new Label
-            {
-                Text = "0×0",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(6, 3, 6, 3)
-            };
-            pnlKartUst.Controls.Add(lblBoyut);
-
-            Label lblKartBaslik = new Label
-            {
-                Text = "Sharpen Tool Tuvali (Mouse ile Gezdirin)",
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Dock = DockStyle.Left,
-                AutoSize = true
-            };
-            pnlKartUst.Controls.Add(lblKartBaslik);
-
-            pbTuval = new PictureBox
-            {
-                Dock = DockStyle.Fill,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.FromArgb(248, 250, 252),
-                Cursor = Cursors.Cross
-            };
+            pbTuval.Cursor = Cursors.Cross;
             pbTuval.MouseEnter += (s, e) => { _mouseIceride = true; pbTuval.Invalidate(); };
             pbTuval.MouseLeave += (s, e) => { _mouseIceride = false; pbTuval.Invalidate(); };
             pbTuval.MouseMove += PbTuval_MouseMove;
@@ -290,28 +194,11 @@ namespace GoruntuIsleme
                 else if (e.Delta < 0 && idx > 0) cmbSize.SelectedIndex = idx - 1;
             };
             pbTuval.Paint += PbTuval_Paint;
-            kart.Controls.Add(pbTuval);
-            pbTuval.BringToFront();
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            bool doluMavi = (arkaPlan == RenkMavi);
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
-
-            Button btn = new Button
-            {
-                Text = metin,
-                Size = new Size(genislik, yukseklik),
-                BackColor = arkaPlan,
-                ForeColor = yaziRengi,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         private void VarsayilanGorseliYukleVeCalistir()

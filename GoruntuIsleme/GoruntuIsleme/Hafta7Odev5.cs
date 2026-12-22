@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -12,7 +12,7 @@ namespace GoruntuIsleme
     {
         private PictureBox pbTestGoruntu, pbKenarHaritasi;
         private Label lblBoyut, lblHaritaDurum, lblHedefAciBilgi, lblKarsilastirmaYorum;
-        private TrackBar trkHedefAci;
+        private ModernSurgu trkHedefAci;
         private TextBox txtGercekAci, txtSobelAci, txtCompassAci;
         private Button btnHesapla;
 
@@ -34,10 +34,6 @@ namespace GoruntuIsleme
         public Hafta7Odev5()
         {
             Text = "Hafta 7 - Ödev 5 | Çizgi Açısı Tespiti (Sobel vs Compass Hassasiyeti)";
-            Size = new Size(1380, 820);
-            MinimumSize = new Size(1180, 740);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -47,74 +43,13 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 336,
-                BackColor = Color.White,
-                Padding = new Padding(16)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 7 - Ödev 5 | Çizgi Eğim Açısı Hesaplama (Sobel ve Compass)",
+                "< Ödev 4", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev4()),
+                "Ödev 6 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev6()));
 
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 415,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnSonraki = StilButon("Ödev 6 →", RenkMavi, Color.White, 110, 36);
-            btnSonraki.Margin = new Padding(8, 0, 0, 0);
-            btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev6());
-            pnlNavButonlar.Controls.Add(btnSonraki);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.FlatAppearance.BorderSize = 1;
-            btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 4", Color.White, RenkMavi, 110, 36);
-            btnOnceki.FlatAppearance.BorderSize = 1;
-            btnOnceki.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev4());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 7 • Ödev 5",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Çizgi Eğim Açısı Hesaplama (Sobel ve Compass)",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 19)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 336);
 
             int icGen = 302;
 
@@ -138,12 +73,10 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblHedefAciBilgi);
 
-            trkHedefAci = new TrackBar
+            trkHedefAci = new ModernSurgu
             {
                 Location = new Point(16, 64),
                 Width = icGen,
-                Height = 36,
-                AutoSize = false,
                 Minimum = 5,
                 Maximum = 85,
                 Value = 48,
@@ -196,13 +129,7 @@ namespace GoruntuIsleme
             txtSobelAci = AciTextBoxOlustur(pnlSag, "Sobel Açısı:", 268, "-");
             txtCompassAci = AciTextBoxOlustur(pnlSag, "Compass Açısı:", 316, "-");
 
-            Panel pnlAnaliz = new Panel
-            {
-                Location = new Point(16, 366),
-                Size = new Size(icGen, 353),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
+            ModernKartPanel pnlAnaliz = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(16, 366), new Size(icGen, 290));
             pnlSag.Controls.Add(pnlAnaliz);
 
             Label lblAnalizBaslik = new Label
@@ -210,6 +137,7 @@ namespace GoruntuIsleme
                 Text = "HASSASİYET ANALİZİ",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -227,8 +155,9 @@ namespace GoruntuIsleme
                 }),
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
-                Size = new Size(icGen - 24, 300)
+                Size = new Size(icGen - 24, 240)
             };
             pnlAnaliz.Controls.Add(lblKarsilastirmaYorum);
 
@@ -237,12 +166,13 @@ namespace GoruntuIsleme
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 1,
-                Padding = new Padding(14, 4, 14, 14)
+                BackColor = FormGezintiYardimcisi.TemaZemin,
+                Padding = new Padding(12, 8, 12, 12)
             };
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             Controls.Add(tblKartlar);
-            tblKartlar.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tblKartlar);
 
             tblKartlar.Controls.Add(KartOlustur("Siyah Zemin Test Görüntüsü (Fareyle Çiz)", "600×450", out pbTestGoruntu, out lblBoyut), 0, 0);
             tblKartlar.Controls.Add(KartOlustur("Kenar ve Yön Tespiti Çıktısı", "Hazır", out pbKenarHaritasi, out lblHaritaDurum), 1, 0);
@@ -530,17 +460,19 @@ namespace GoruntuIsleme
                     if (sobelAci > 90.0) sobelAci = 180.0 - sobelAci;
                 }
 
+                // Sıfır toplamlı 8 yönlü Prewitt Compass (gradyan yönü 0°..315°)
                 int[,] compassMatrisler = {
-                    { -1, -1,  1, -1, -2,  1, -1, -1,  1 },
-                    { -1,  1,  1, -1, -2,  1, -1, -1,  1 },
-                    {  1,  1,  1, -1, -2,  1, -1, -1, -1 },
+                    { -1,  1,  1, -1, -2,  1, -1,  1,  1 },
+                    {  1,  1,  1, -1, -2,  1, -1, -1,  1 },
+                    {  1,  1,  1,  1, -2,  1, -1, -1, -1 },
                     {  1,  1,  1,  1, -2, -1,  1, -1, -1 },
-                    {  1, -1, -1,  1, -2, -1,  1, -1, -1 },
-                    {  1, -1, -1,  1, -2, -1,  1,  1, -1 },
-                    { -1, -1, -1, -1, -2, -1,  1,  1,  1 },
+                    {  1,  1, -1,  1, -2, -1,  1,  1, -1 },
+                    {  1, -1, -1,  1, -2, -1,  1,  1,  1 },
+                    { -1, -1, -1,  1, -2,  1,  1,  1,  1 },
                     { -1, -1,  1, -1, -2,  1,  1,  1,  1 }
                 };
-                double[] cizgiAcilari = { 90, 45, 0, 45, 90, 45, 0, 45 };
+                // Çizgi yönü = gradyan yönü + 90°
+                double[] cizgiAcilari = { 90, 135, 0, 45, 90, 135, 0, 45 };
 
                 double sumSin2Comp = 0, sumCos2Comp = 0, toplamAgirlikComp = 0;
                 for (int y = 1; y < h - 1; y++)
@@ -550,7 +482,7 @@ namespace GoruntuIsleme
                         int maxG = 0, enIyiYon = 0;
                         for (int m = 0; m < 8; m++)
                         {
-                            int g = Math.Abs(
+                            int g =
                                 gri[x - 1, y - 1] * compassMatrisler[m, 0] +
                                 gri[x, y - 1] * compassMatrisler[m, 1] +
                                 gri[x + 1, y - 1] * compassMatrisler[m, 2] +
@@ -559,7 +491,7 @@ namespace GoruntuIsleme
                                 gri[x + 1, y] * compassMatrisler[m, 5] +
                                 gri[x - 1, y + 1] * compassMatrisler[m, 6] +
                                 gri[x, y + 1] * compassMatrisler[m, 7] +
-                                gri[x + 1, y + 1] * compassMatrisler[m, 8]);
+                                gri[x + 1, y + 1] * compassMatrisler[m, 8];
                             if (g > maxG) { maxG = g; enIyiYon = m; }
                         }
 
@@ -616,30 +548,14 @@ namespace GoruntuIsleme
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = RenkKart, Margin = new Padding(6), Padding = new Padding(10) };
-            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Color.Transparent };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label { Text = rozetMetin, Font = new Font("Segoe UI", 8f, FontStyle.Bold), ForeColor = RenkMavi, BackColor = RenkAcikMavi, AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(5, 2, 5, 2) };
-            pnlKartUst.Controls.Add(lblRozet);
-
-            Label lbl = new Label { Text = baslik, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = RenkMetinKoyu, Dock = DockStyle.Left, AutoSize = true };
-            pnlKartUst.Controls.Add(lbl);
-
-            pb = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Black };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
+            ModernKartPanel kart = FormGezintiYardimcisi.ModernResimKartiOlustur(baslik, rozetMetin, RenkAcikMavi, RenkMavi, out pb, out _, out lblRozet);
+            pb.BackColor = Color.Black;
             return kart;
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, arkaPlan == RenkMavi, genislik, yukseklik);
-
-            Button btn = new Button { Text = metin, Size = new Size(genislik, yukseklik), BackColor = arkaPlan, ForeColor = yaziRengi, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         protected override void Dispose(bool disposing)

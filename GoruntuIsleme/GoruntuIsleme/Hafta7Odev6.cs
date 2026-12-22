@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -14,7 +14,7 @@ namespace GoruntuIsleme
         private PictureBox pbOrijinal, pbListeYontemi, pbDiziYontemi;
         private Label lblBoyut, lblListeDurum, lblDiziDurum, lblEsikDeger;
         private ComboBox cmbMatrisTuru;
-        private TrackBar trkEsik;
+        private ModernSurgu trkEsik;
         private Button btnUygula;
 
         private Bitmap _orijinalBitmap;
@@ -30,10 +30,6 @@ namespace GoruntuIsleme
         public Hafta7Odev6()
         {
             Text = "Hafta 7 - Ödev 6 | List<int[,]> Şablon Yapısı ile Yönlü Kenar Bulma";
-            Size = new Size(1380, 820);
-            MinimumSize = new Size(1180, 740);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -43,74 +39,13 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 335,
-                BackColor = Color.White,
-                Padding = new Padding(16)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 7 - Ödev 6 | List<int[,]> Şablon Yapısı ile Sınır Bulma (Kirsch / Compass / Robinson / Sobel)",
+                "< Ödev 5", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev5()),
+                "Ödev 7 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev7()));
 
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 415,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnOdev7 = FormGezintiYardimcisi.OvalNavButonOlustur("Ödev 7 →", true, 120, 36);
-            btnOdev7.Margin = new Padding(8, 0, 0, 0);
-            btnOdev7.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev7());
-            pnlNavButonlar.Controls.Add(btnOdev7);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 120, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.FlatAppearance.BorderSize = 1;
-            btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 5", Color.White, RenkMavi, 110, 36);
-            btnOnceki.FlatAppearance.BorderSize = 1;
-            btnOnceki.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev5());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 7 • Ödev 6",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "List<int[,]> Şablon Yapısı ile Sınır Bulma (Kirsch / Compass / Robinson / Sobel)",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 20)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 335);
 
             int icGen = 300;
 
@@ -191,12 +126,10 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblEsikDeger);
 
-            trkEsik = new TrackBar
+            trkEsik = new ModernSurgu
             {
                 Location = new Point(16, 214),
                 Width = icGen,
-                Height = 36,
-                AutoSize = false,
                 Minimum = 15,
                 Maximum = 200,
                 Value = 50,
@@ -205,13 +138,7 @@ namespace GoruntuIsleme
             trkEsik.Scroll += (s, e) => lblEsikDeger.Text = $"Kenar Eşik Değeri: {trkEsik.Value}";
             pnlSag.Controls.Add(trkEsik);
 
-            Panel pnlBilgi = new Panel
-            {
-                Location = new Point(16, 258),
-                Size = new Size(icGen, 455),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
+            ModernKartPanel pnlBilgi = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(16, 254), new Size(icGen, 395));
             pnlSag.Controls.Add(pnlBilgi);
 
             Label lblBilgiBaslik = new Label
@@ -219,6 +146,7 @@ namespace GoruntuIsleme
                 Text = "KOD MANTIĞI VE LİSTE YAPISI",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -232,15 +160,16 @@ namespace GoruntuIsleme
                     "  cr→sagKomsu, cl→solKomsu, cu→ustKomsu, cd→altKomsu, clu→solUst, cru→sagUst, cld→solAlt, crd→sagAlt olarak yeniden adlandırıldı.",
                     "",
                     "• List<int[,]> Nasıl Çalışır?",
-                    "  Her eleman 3×3 boyutunda bir yön çekirdeği tutar. sablonListesi[i] ile 8 yön tek döngüde gezilir ve en büyük tepki seçilir.",
+                    "  Her eleman 3×3 boyutunda sıfır toplamlı bir yön çekirdeği tutar. sablonListesi[i] ile 8 yön tek döngüde gezilir ve en büyük işaretli pozitif tepki seçilir.",
                     "",
                     "• Diğer Ödevlerde Kullanımı:",
-                    "  Algoritma sabit kalır; yalnızca listedeki matris değerleri (Kirsch, Compass, Robinson, Sobel) değiştirilerek sonuç üretilir."
+                    "  Algoritma sabit kalır; yalnızca listedeki matris değerleri (Kirsch, Prewitt Compass, Robinson, Sobel) değiştirilerek sonuç üretilir."
                 }),
                 Font = new Font("Segoe UI", 8.4f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
-                Size = new Size(icGen - 24, 405)
+                Size = new Size(icGen - 24, 345)
             };
             pnlBilgi.Controls.Add(lblAciklama);
 
@@ -249,13 +178,14 @@ namespace GoruntuIsleme
                 Dock = DockStyle.Fill,
                 ColumnCount = 3,
                 RowCount = 1,
-                Padding = new Padding(14, 4, 14, 14)
+                BackColor = FormGezintiYardimcisi.TemaZemin,
+                Padding = new Padding(12, 8, 12, 12)
             };
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
             Controls.Add(tblKartlar);
-            tblKartlar.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tblKartlar);
 
             tblKartlar.Controls.Add(KartOlustur("Orijinal Görüntü", "0×0", out pbOrijinal, out lblBoyut), 0, 0);
             tblKartlar.Controls.Add(KartOlustur("1. List<int[,]> Yapısı (Sarı Sınır)", "Hazır", out pbListeYontemi, out lblListeDurum), 1, 0);
@@ -313,17 +243,17 @@ namespace GoruntuIsleme
                         new int[,] { { -3, -3, -3 }, { -3,  0, -3 }, {  5,  5,  5 } },
                         new int[,] { { -3, -3, -3 }, { -3,  0,  5 }, { -3,  5,  5 } }
                     };
-                case 1: // Compass
+                case 1: // Prewitt Compass (Sıfır Toplamlı 8 Yön: 5 adet +1, 3 adet -1, merkez -2)
                     return new List<int[,]>
                     {
-                        new int[,] { { -1, -1,  1 }, { -1, -2,  1 }, { -1, -1,  1 } },
-                        new int[,] { { -1,  1,  1 }, { -1, -2,  1 }, { -1, -1,  1 } },
-                        new int[,] { {  1,  1,  1 }, { -1, -2,  1 }, { -1, -1, -1 } },
-                        new int[,] { {  1,  1,  1 }, {  1, -2, -1 }, {  1, -1, -1 } },
-                        new int[,] { {  1, -1, -1 }, {  1, -2, -1 }, {  1, -1, -1 } },
-                        new int[,] { {  1, -1, -1 }, {  1, -2, -1 }, {  1,  1, -1 } },
-                        new int[,] { { -1, -1, -1 }, { -1, -2, -1 }, {  1,  1,  1 } },
-                        new int[,] { { -1, -1,  1 }, { -1, -2,  1 }, {  1,  1,  1 } }
+                        new int[,] { { -1,  1,  1 }, { -1, -2,  1 }, { -1,  1,  1 } }, // 0°   (E)
+                        new int[,] { {  1,  1,  1 }, { -1, -2,  1 }, { -1, -1,  1 } }, // 45°  (NE)
+                        new int[,] { {  1,  1,  1 }, {  1, -2,  1 }, { -1, -1, -1 } }, // 90°  (N)
+                        new int[,] { {  1,  1,  1 }, {  1, -2, -1 }, {  1, -1, -1 } }, // 135° (NW)
+                        new int[,] { {  1,  1, -1 }, {  1, -2, -1 }, {  1,  1, -1 } }, // 180° (W)
+                        new int[,] { {  1, -1, -1 }, {  1, -2, -1 }, {  1,  1,  1 } }, // 225° (SW)
+                        new int[,] { { -1, -1, -1 }, {  1, -2,  1 }, {  1,  1,  1 } }, // 270° (S)
+                        new int[,] { { -1, -1,  1 }, { -1, -2,  1 }, {  1,  1,  1 } }  // 315° (SE)
                     };
                 case 2: // Robinson
                     return new List<int[,]>
@@ -353,26 +283,26 @@ namespace GoruntuIsleme
         }
 
         private static int KonvolusyonDegeriHesapla(
-            int sagKomsu, int solKomsu, int ustKomsu, int altKomsu,
+            int merkezPiksel, int sagKomsu, int solKomsu, int ustKomsu, int altKomsu,
             int solAlt, int solUst, int sagUst, int sagAlt,
             int[,] cekirdekMatris)
         {
-            return Math.Abs(
+            return
                 cekirdekMatris[0, 0] * solUst + cekirdekMatris[0, 1] * ustKomsu + cekirdekMatris[0, 2] * sagUst +
-                cekirdekMatris[1, 0] * solKomsu + cekirdekMatris[1, 2] * sagKomsu +
-                cekirdekMatris[2, 0] * solAlt + cekirdekMatris[2, 1] * altKomsu + cekirdekMatris[2, 2] * sagAlt);
+                cekirdekMatris[1, 0] * solKomsu + cekirdekMatris[1, 1] * merkezPiksel + cekirdekMatris[1, 2] * sagKomsu +
+                cekirdekMatris[2, 0] * solAlt + cekirdekMatris[2, 1] * altKomsu + cekirdekMatris[2, 2] * sagAlt;
         }
 
         private static int EnYuksekYonTepkisiBul(
-            int sagKomsu, int solKomsu, int ustKomsu, int altKomsu,
+            int merkezPiksel, int sagKomsu, int solKomsu, int ustKomsu, int altKomsu,
             int solAlt, int solUst, int sagUst, int sagAlt,
             List<int[,]> sablonMatrisListesi)
         {
-            int enBuyukDeger = int.MinValue;
+            int enBuyukDeger = 0;
             for (int i = 0; i < sablonMatrisListesi.Count; i++)
             {
                 int yeniDeger = KonvolusyonDegeriHesapla(
-                    sagKomsu, solKomsu, ustKomsu, altKomsu,
+                    merkezPiksel, sagKomsu, solKomsu, ustKomsu, altKomsu,
                     solAlt, solUst, sagUst, sagAlt,
                     sablonMatrisListesi[i]);
 
@@ -445,6 +375,7 @@ namespace GoruntuIsleme
                         int idx = y * adim + x * 3;
 
                         int gucListe = EnYuksekYonTepkisiBul(
+                            kirmiziKanal[x, y],
                             kirmiziKanal[x + 1, y], kirmiziKanal[x - 1, y],
                             kirmiziKanal[x, y - 1], kirmiziKanal[x, y + 1],
                             kirmiziKanal[x - 1, y + 1], kirmiziKanal[x - 1, y - 1],
@@ -466,10 +397,10 @@ namespace GoruntuIsleme
                         int gm = 0;
                         for (int i = 0; i < 8; i++)
                         {
-                            int g = Math.Abs(
+                            int g =
                                 p1 * duzMatris[i, 0] + p2 * duzMatris[i, 1] + p3 * duzMatris[i, 2] +
                                 p4 * duzMatris[i, 3] + p5 * duzMatris[i, 4] + p6 * duzMatris[i, 5] +
-                                p7 * duzMatris[i, 6] + p8 * duzMatris[i, 7] + p9 * duzMatris[i, 8]);
+                                p7 * duzMatris[i, 6] + p8 * duzMatris[i, 7] + p9 * duzMatris[i, 8];
                             if (g > gm) gm = g;
                         }
 
@@ -515,30 +446,14 @@ namespace GoruntuIsleme
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = RenkKart, Margin = new Padding(6), Padding = new Padding(10) };
-            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Color.Transparent };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label { Text = rozetMetin, Font = new Font("Segoe UI", 8f, FontStyle.Bold), ForeColor = RenkMavi, BackColor = RenkAcikMavi, AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(5, 2, 5, 2) };
-            pnlKartUst.Controls.Add(lblRozet);
-
-            Label lbl = new Label { Text = baslik, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = RenkMetinKoyu, Dock = DockStyle.Left, AutoSize = true };
-            pnlKartUst.Controls.Add(lbl);
-
-            pb = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.Black };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
+            ModernKartPanel kart = FormGezintiYardimcisi.ModernResimKartiOlustur(baslik, rozetMetin, RenkAcikMavi, RenkMavi, out pb, out _, out lblRozet);
+            pb.BackColor = Color.Black;
             return kart;
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, arkaPlan == RenkMavi, genislik, yukseklik);
-
-            Button btn = new Button { Text = metin, Size = new Size(genislik, yukseklik), BackColor = arkaPlan, ForeColor = yaziRengi, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         private void BtnFotoSec_Click(object sender, EventArgs e)

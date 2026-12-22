@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Windows.Forms;
 
@@ -113,27 +113,48 @@ namespace GoruntuIsleme
                 tb.BackColor = Color.White;
             }
 
-            // Butonları temaya uyarla
-            if (btnOzelEkle != null)
+            // Butonları yuvarlatılmış hap (pill) temaya uyarla
+            void YuvarlakButonYap(Button btn, Color arka, Color yazi, Color kenar)
             {
-                btnOzelEkle.FlatStyle = FlatStyle.Flat;
-                btnOzelEkle.FlatAppearance.BorderSize = 0;
-                btnOzelEkle.BackColor = Color.FromArgb(30, 58, 95);
-                btnOzelEkle.ForeColor = Color.White;
-                btnOzelEkle.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
-                btnOzelEkle.Cursor = Cursors.Hand;
+                if (btn == null) return;
+                btn.FlatStyle = FlatStyle.Flat;
+                btn.FlatAppearance.BorderSize = 0;
+                btn.BackColor = arka;
+                btn.ForeColor = yazi;
+                btn.Font = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+                btn.Cursor = Cursors.Hand;
+
+                void BolgeYenile()
+                {
+                    if (btn.Width <= 4 || btn.Height <= 4) return;
+                    using var yol = ModernKartPanel.YuvarlakKoseYolu(new Rectangle(0, 0, btn.Width, btn.Height), btn.Height / 2);
+                    Region eski = btn.Region;
+                    btn.Region = new Region(yol);
+                    eski?.Dispose();
+                }
+                BolgeYenile();
+                btn.SizeChanged += (s, e) => BolgeYenile();
+                btn.Paint += (s, e) =>
+                {
+                    e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    Rectangle r = new Rectangle(1, 1, btn.Width - 3, btn.Height - 3);
+                    if (r.Width <= 0 || r.Height <= 0) return;
+                    using var yol = ModernKartPanel.YuvarlakKoseYolu(r, r.Height / 2);
+                    using var firca = new SolidBrush(btn.BackColor);
+                    e.Graphics.FillPath(firca, yol);
+                    if (kenar != Color.Transparent)
+                    {
+                        using var kalem = new Pen(kenar, 1.3f);
+                        e.Graphics.DrawPath(kalem, yol);
+                    }
+                    TextRenderer.DrawText(e.Graphics, btn.Text, btn.Font, r, btn.ForeColor,
+                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                };
+                btn.Disposed += (s, e) => { btn.Region?.Dispose(); btn.Region = null; };
             }
 
-            if (btnPaletiTemizle != null)
-            {
-                btnPaletiTemizle.FlatStyle = FlatStyle.Flat;
-                btnPaletiTemizle.FlatAppearance.BorderColor = FormGezintiYardimcisi.AcikMaviKenar;
-                btnPaletiTemizle.FlatAppearance.BorderSize = 1;
-                btnPaletiTemizle.BackColor = FormGezintiYardimcisi.AcikMaviZemin;
-                btnPaletiTemizle.ForeColor = FormGezintiYardimcisi.KoyuMaviYazi;
-                btnPaletiTemizle.Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold);
-                btnPaletiTemizle.Cursor = Cursors.Hand;
-            }
+            YuvarlakButonYap(btnOzelEkle, Color.FromArgb(30, 58, 95), Color.White, Color.Transparent);
+            YuvarlakButonYap(btnPaletiTemizle, FormGezintiYardimcisi.AcikMaviZemin, FormGezintiYardimcisi.KoyuMaviYazi, FormGezintiYardimcisi.AcikMaviKenar);
 
             // Sol alt kısma kısa kullanım bilgi kartı ekle
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(

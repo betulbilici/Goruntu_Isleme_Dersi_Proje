@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -9,651 +10,620 @@ namespace GoruntuIsleme
 {
     public class Hafta5Odev1 : Form
     {
-        private PictureBox pbOrijinal, pbMean, pbMedian, pbGauss;
-        private Label lblBoyut, lblMeanDurum, lblMedianDurum, lblGaussDurum;
-        private Label lblOzet, lblDurum;
-        private ComboBox cmbBoyut;
-        private TrackBar trkSigma;
-        private Label lblSigmaDeger;
-        private Bitmap _orijinalBitmap;
-        private bool _arayuzHazir;
+        private Bitmap aktifResim;
+        private Bitmap temizReferans;
+        private bool yukleniyor = false;
 
-        private readonly Color RenkArkaPlan = Color.FromArgb(244, 247, 251);
-        private readonly Color RenkKart = Color.White;
-        private readonly Color RenkLacivert = Color.FromArgb(26, 54, 93);
-        private readonly Color RenkMavi = Color.FromArgb(14, 165, 233);
-        private readonly Color RenkAcikMavi = Color.FromArgb(224, 242, 254);
-        private readonly Color RenkMetinKoyu = Color.FromArgb(30, 41, 59);
-        private readonly Color RenkMetinGri = Color.FromArgb(100, 116, 139);
+        private PictureBox pbOrijinal, pbMean, pbMedian, pbGauss;
+        private ModernHapRozet rozetOrijinal, rozetMean, rozetMedian, rozetGauss;
+        private ComboBox cmbResimTipi, cmbSablon;
+        private Label lblAnalizMetin, lblAltBilgi;
 
         public Hafta5Odev1()
         {
-            Text = "Hafta 5 - Ödev 1 | Temel Yumuşatma Filtreleri (Mean / Median / Gauss)";
-            Size = new Size(1280, 780);
-            MinimumSize = new Size(1100, 650);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
-            Font = new Font("Segoe UI", 9.5f);
-
+            Text = "Hafta 5 - Ödev 1 | Mean, Median ve Gauss Filtrelerinin 4 Görüntü Tipinde Karşılaştırılması";
             FormGezintiYardimcisi.FormuHazirla(this);
             ArayuzuOlustur();
-            VarsayilanGorseliYukleVeCalistir();
+            OrnekTipiYukle(0);
         }
 
         private void ArayuzuOlustur()
         {
-            // Sağ kontrol paneli
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 310,
-                BackColor = Color.White,
-                Padding = new Padding(18)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 5 - Ödev 1 | Mean, Median ve Gauss Filtrelerinin Karşılaştırılması (3×3..9×9)",
+                "< Hafta 4", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta4Odev1()),
+                "Ödev 2 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev2()));
 
-            // Alt durum çubuğu
-            Panel pnlAlt = new Panel
-            {
-                Dock = DockStyle.Bottom,
-                Height = 46,
-                BackColor = Color.White,
-                Padding = new Padding(16, 8, 16, 8)
-            };
-            Controls.Add(pnlAlt);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 310);
 
-            Label lblAltRozet = new Label
+            Label lblKaynak = new Label
             {
-                Text = "Temel Filtreler",
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
+                Text = "4 TEST GÖRÜNTÜ TİPİ VE ŞABLON",
+                Location = new Point(18, 14),
                 AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(10, 5, 10, 5),
-                TextAlign = ContentAlignment.MiddleCenter
+                Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold),
+                ForeColor = FormGezintiYardimcisi.KoyuMaviYazi
             };
-            pnlAlt.Controls.Add(lblAltRozet);
 
-            lblDurum = new Label
+            ModernHapButon btnFotoSec = FormGezintiYardimcisi.ModernButonOlustur("Kendi Fotoğrafını Seç", true, 265, 36);
+            btnFotoSec.Location = new Point(18, 38);
+            btnFotoSec.Click += (s, e) => FotoSec();
+
+            ModernHapButon btnUygula = FormGezintiYardimcisi.ModernButonOlustur("Filtreleri Çalıştır", true, 172, 36);
+            btnUygula.NormalArkaPlan = FormGezintiYardimcisi.BirincilMavi;
+            btnUygula.HoverArkaPlan = Color.FromArgb(2, 132, 199);
+            btnUygula.Location = new Point(18, 82);
+            btnUygula.Click += (s, e) => FiltreleriCalistir();
+
+            ModernHapButon btnSifirla = FormGezintiYardimcisi.ModernButonOlustur("Sıfırla", false, 86, 36);
+            btnSifirla.Location = new Point(197, 82);
+            btnSifirla.Click += (s, e) =>
             {
-                Text = "Hazır.",
-                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                ForeColor = RenkLacivert,
-                Dock = DockStyle.Left,
+                yukleniyor = true;
+                cmbResimTipi.SelectedIndex = 0;
+                cmbSablon.SelectedIndex = 0;
+                yukleniyor = false;
+                OrnekTipiYukle(0);
+            };
+
+            Label lblTip = new Label
+            {
+                Text = "Ödevdeki 4 Zorunlu Görüntü Tipi:",
+                Location = new Point(18, 128),
                 AutoSize = true,
-                Padding = new Padding(4, 6, 0, 0)
+                Font = new Font("Segoe UI Semibold", 9f),
+                ForeColor = FormGezintiYardimcisi.AcikYazi
             };
-            pnlAlt.Controls.Add(lblDurum);
 
-            // Üst bar
-            Panel pnlUst = new Panel
+            cmbResimTipi = new ComboBox
             {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
+                Location = new Point(18, 150),
+                Width = 265,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9f)
             };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
+            cmbResimTipi.Items.AddRange(new object[]
             {
-                Dock = DockStyle.Right,
-                Width = 420,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnSonraki = StilButon("Ödev 2 →", RenkMavi, Color.White, 115, 36);
-            btnSonraki.Margin = new Padding(8, 0, 0, 0);
-            btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta5Odev2());
-            pnlNavButonlar.Controls.Add(btnSonraki);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Hafta 4", Color.White, RenkMavi, 115, 36);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta4Odev1());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 5 • Ödev 1",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Temel Yumuşatma Filtreleri: Mean, Median ve Gauss",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12.2f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 19)
-            };
-            pnlUst.Controls.Add(lblBaslik);
-
-            // Sağ panel kontrolleri
-            Label lblPanelBaslik = new Label
-            {
-                Text = "FİLTRE PARAMETRELERİ",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkLacivert,
-                Location = new Point(18, 16),
-                AutoSize = true
-            };
-            pnlSag.Controls.Add(lblPanelBaslik);
-
-            Button btnFotoSec = StilButon("Fotoğraf Seç", RenkLacivert, Color.White, 270, 38);
-            btnFotoSec.Location = new Point(18, 44);
-            btnFotoSec.Click += BtnFotoSec_Click;
-            pnlSag.Controls.Add(btnFotoSec);
-
-            Button btnCalistir = StilButon("Filtreleri Uygula", RenkMavi, Color.White, 168, 36);
-            btnCalistir.Location = new Point(18, 90);
-            btnCalistir.Click += (s, e) => FiltreleriCalistir();
-            pnlSag.Controls.Add(btnCalistir);
-
-            Button btnSifirla = StilButon("Sıfırla", Color.White, RenkMavi, 94, 36);
-            btnSifirla.Location = new Point(194, 90);
-            btnSifirla.Click += BtnSifirla_Click;
-            pnlSag.Controls.Add(btnSifirla);
-
-            Label lblBoyutBaslik = new Label
-            {
-                Text = "Şablon (Çekirdek) Boyutu:",
-                ForeColor = RenkMetinGri,
-                Location = new Point(18, 144),
-                AutoSize = true
-            };
-            pnlSag.Controls.Add(lblBoyutBaslik);
-
-            cmbBoyut = new ComboBox
-            {
-                Location = new Point(18, 166),
-                Width = 270,
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-            cmbBoyut.Items.AddRange(new object[]
-            {
-                "3x3 Şablon (9 Komşu)",
-                "5x5 Şablon (25 Komşu)",
-                "7x7 Şablon (49 Komşu)"
+                "1. İnsan Yüzü, Saç ve Kirpik (Fotoğraf)",
+                "2. Tekrar Eden Çizgiler ve Izgara",
+                "3. Manzara Görüntüsü (Fotoğraf)",
+                "4. Tuz-Biber Gürültülü Fotoğraf"
             });
-            cmbBoyut.SelectedIndex = 0;
-            cmbBoyut.SelectedIndexChanged += (s, e) =>
+            cmbResimTipi.SelectedIndex = 0;
+            cmbResimTipi.SelectedIndexChanged += (s, e) =>
             {
-                if (_arayuzHazir && _orijinalBitmap != null)
-                    FiltreleriCalistir();
-            };
-            pnlSag.Controls.Add(cmbBoyut);
-
-            lblSigmaDeger = new Label
-            {
-                Text = "Gauss Sigma (σ): 1.2",
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(18, 210),
-                AutoSize = true
-            };
-            pnlSag.Controls.Add(lblSigmaDeger);
-
-            trkSigma = new TrackBar
-            {
-                Location = new Point(18, 232),
-                Width = 270,
-                Minimum = 5,
-                Maximum = 30,
-                Value = 12,
-                TickFrequency = 5
-            };
-            trkSigma.ValueChanged += (s, e) =>
-            {
-                lblSigmaDeger.Text = $"Gauss Sigma (σ): {trkSigma.Value / 10.0:F1}";
-                if (_arayuzHazir && _orijinalBitmap != null)
-                    FiltreleriCalistir();
-            };
-            pnlSag.Controls.Add(trkSigma);
-
-            // Sağ panel özet kartı
-            Panel pnlOzet = new Panel
-            {
-                Location = new Point(18, 294),
-                Size = new Size(270, 320),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
-            pnlSag.Controls.Add(pnlOzet);
-
-            Label lblOzetBaslik = new Label
-            {
-                Text = "KARŞILAŞTIRMA VE ÖZET",
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                ForeColor = RenkLacivert,
-                Location = new Point(12, 12),
-                AutoSize = true
-            };
-            pnlOzet.Controls.Add(lblOzetBaslik);
-
-            lblOzet = new Label
-            {
-                Text = "Hazır.",
-                Font = new Font("Segoe UI", 8.8f),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(12, 38),
-                Size = new Size(246, 270)
-            };
-            pnlOzet.Controls.Add(lblOzet);
-
-            // Ortadaki 2x2 esnek kart ızgarası
-            TableLayoutPanel tblKartlar = new TableLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                ColumnCount = 2,
-                RowCount = 2,
-                Padding = new Padding(16, 4, 16, 12)
-            };
-            tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-            tblKartlar.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            tblKartlar.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
-            Controls.Add(tblKartlar);
-            tblKartlar.BringToFront();
-
-            tblKartlar.Controls.Add(KartOlustur("1. Orijinal (Gürültülü)", "0×0", out pbOrijinal, out lblBoyut), 0, 0);
-            tblKartlar.Controls.Add(KartOlustur("2. Mean (Ortalama) Filtresi", "3x3", out pbMean, out lblMeanDurum), 1, 0);
-            tblKartlar.Controls.Add(KartOlustur("3. Median (Ortanca) Filtresi", "3x3", out pbMedian, out lblMedianDurum), 0, 1);
-            tblKartlar.Controls.Add(KartOlustur("4. Gauss (Gaussian) Filtresi", "3x3", out pbGauss, out lblGaussDurum), 1, 1);
-
-            _arayuzHazir = true;
-        }
-
-        private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
-        {
-            Panel kart = new Panel
-            {
-                Dock = DockStyle.Fill,
-                BackColor = RenkKart,
-                Margin = new Padding(8),
-                Padding = new Padding(12)
+                if (!yukleniyor) OrnekTipiYukle(cmbResimTipi.SelectedIndex);
             };
 
-            Panel pnlKartUst = new Panel
+            Label lblSablon = new Label
             {
-                Dock = DockStyle.Top,
-                Height = 28,
-                BackColor = Color.Transparent
-            };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label
-            {
-                Text = rozetMetin,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
+                Text = "Şablon (Matris) Boyutu:",
+                Location = new Point(18, 186),
                 AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(6, 3, 6, 3)
+                Font = new Font("Segoe UI Semibold", 9f),
+                ForeColor = FormGezintiYardimcisi.AcikYazi
             };
-            pnlKartUst.Controls.Add(lblRozet);
 
-            Label lbl = new Label
+            cmbSablon = new ComboBox
             {
-                Text = baslik,
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Dock = DockStyle.Left,
-                AutoSize = true
+                Location = new Point(18, 208),
+                Width = 265,
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Segoe UI", 9f)
             };
-            pnlKartUst.Controls.Add(lbl);
+            cmbSablon.Items.AddRange(new object[]
+            {
+                "3×3 Matris (İnce Detay Koruma)",
+                "5×5 Matris (Dengeli Yumuşatma)",
+                "7×7 Matris (Güçlü Bulanıklaştırma)",
+                "9×9 Matris (Geniş Komşuluk Etkisi)"
+            });
+            cmbSablon.SelectedIndex = 0;
+            cmbSablon.SelectedIndexChanged += (s, e) =>
+            {
+                if (!yukleniyor) FiltreleriCalistir();
+            };
 
-            pb = new PictureBox
+            ModernKartPanel kartAnaliz = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
+                new Point(18, 248), new Size(265, 410), out lblAnalizMetin);
+            lblAnalizMetin.Font = new Font("Segoe UI", 8.6f);
+
+            pnlSag.Controls.AddRange(new Control[]
+            {
+                lblKaynak, btnFotoSec, btnUygula, btnSifirla,
+                lblTip, cmbResimTipi, lblSablon, cmbSablon, kartAnaliz
+            });
+
+            rozetOrijinal = new ModernHapRozet();
+            rozetMean = new ModernHapRozet();
+            rozetMedian = new ModernHapRozet();
+            rozetGauss = new ModernHapRozet();
+
+            TableLayoutPanel tbl = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.FromArgb(248, 250, 252)
+                Padding = new Padding(12),
+                ColumnCount = 2,
+                RowCount = 3,
+                BackColor = FormGezintiYardimcisi.TemaZemin
             };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
+            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tbl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 44f));
+            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 44f));
+            tbl.RowStyles.Add(new RowStyle(SizeType.Percent, 12f));
 
-            return kart;
+            pbOrijinal = FormGezintiYardimcisi.KartliPictureBoxOlustur(
+                tbl, 0, 0, "1. Giriş Görüntüsü", null, null, rozetOrijinal);
+            pbMean = FormGezintiYardimcisi.KartliPictureBoxOlustur(
+                tbl, 1, 0, "2. Mean (Ortalama) Filtresi", null, null, rozetMean);
+            pbMedian = FormGezintiYardimcisi.KartliPictureBoxOlustur(
+                tbl, 0, 1, "3. Median (Ortanca) Filtresi", null, null, rozetMedian);
+            pbGauss = FormGezintiYardimcisi.KartliPictureBoxOlustur(
+                tbl, 1, 1, "4. Gauss (Ağırlıklı) Filtresi", null, null, rozetGauss);
+
+            ModernKartPanel altSerit = FormGezintiYardimcisi.AltAnalizSeridiOlustur(
+                "4 zorunlu görüntü tipi ve 3×3..9×9 şablon boyutlarında Mean, Median ve Gauss karşılaştırması.",
+                out lblAltBilgi);
+            tbl.Controls.Add(altSerit, 0, 2);
+            tbl.SetColumnSpan(altSerit, 2);
+
+            Controls.Add(tbl);
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tbl);
         }
 
-        private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
+        private void FotoSec()
         {
-            bool doluMavi = (arkaPlan == RenkMavi);
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-            {
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
-            }
+            string yol = FormGezintiYardimcisi.ResimDosyasiSec("Karşılaştırma İçin Fotoğraf Seçin");
+            if (yol == null) return;
 
-            Button btn = new Button
-            {
-                Text = metin,
-                Size = new Size(genislik, yukseklik),
-                BackColor = arkaPlan,
-                ForeColor = yaziRengi,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            using Bitmap ham = new Bitmap(yol);
+            Bitmap sinirli = BitmapYardimcisi.BoyutSinirla(ham, 420);
+            aktifResim?.Dispose();
+            temizReferans?.Dispose();
+            aktifResim = Format24Hazirla(sinirli);
+            temizReferans = new Bitmap(aktifResim);
+            sinirli.Dispose();
+
+            pbOrijinal.Image = aktifResim;
+            rozetOrijinal.MetinGuncelle($"{aktifResim.Width}×{aktifResim.Height}");
+            FiltreleriCalistir(ozelFotoMu: true);
         }
 
-        private int SeciliBoyut()
+        private void OrnekTipiYukle(int tip)
         {
-            return cmbBoyut.SelectedIndex == 0 ? 3 : (cmbBoyut.SelectedIndex == 1 ? 5 : 7);
-        }
+            aktifResim?.Dispose();
+            temizReferans?.Dispose();
 
-        private void VarsayilanGorseliYukleVeCalistir()
-        {
-            _orijinalBitmap?.Dispose();
-            _orijinalBitmap = VarsayilanTestBitmapOlustur(380, 260);
-            GorselAtaVeTemizle(pbOrijinal, new Bitmap(_orijinalBitmap));
-            lblBoyut.Text = $"{_orijinalBitmap.Width}×{_orijinalBitmap.Height}";
+            OrnekResimVeReferansUret(tip, out aktifResim, out temizReferans);
+            pbOrijinal.Image = aktifResim;
+            rozetOrijinal.MetinGuncelle($"{aktifResim.Width}×{aktifResim.Height}");
             FiltreleriCalistir();
         }
 
-        private static Bitmap VarsayilanTestBitmapOlustur(int w, int h)
+        private int SeciliSablonBoyutu()
         {
-            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
-            using (Graphics g = Graphics.FromImage(bmp))
+            return cmbSablon.SelectedIndex switch
             {
-                g.Clear(Color.FromArgb(30, 58, 138));
-
-                using (Brush turuncu = new SolidBrush(Color.FromArgb(245, 158, 11)))
-                    g.FillRectangle(turuncu, 32, 34, 130, 186);
-
-                using (Brush yesil = new SolidBrush(Color.FromArgb(16, 185, 129)))
-                    g.FillEllipse(yesil, 188, 42, 154, 154);
-
-                using (Font f = new Font("Segoe UI", 22f, FontStyle.Bold))
-                using (Brush beyaz = new SolidBrush(Color.White))
-                    g.DrawString("ÖDEV 1", f, beyaz, 42, 108);
-            }
-
-            // Tuz-biber gürültüsü ekle
-            byte[] buf = BitmapOku24(bmp, out int stride);
-            Random rnd = new Random(101);
-            for (int y = 0; y < h; y++)
-            {
-                int row = y * stride;
-                for (int x = 0; x < w; x++)
-                {
-                    double p = rnd.NextDouble();
-                    int idx = row + x * 3;
-                    if (p < 0.035) { buf[idx] = 0; buf[idx + 1] = 0; buf[idx + 2] = 0; }
-                    else if (p < 0.07) { buf[idx] = 255; buf[idx + 1] = 255; buf[idx + 2] = 255; }
-                }
-            }
-
-            bmp.Dispose();
-            return BitmapYaz24(buf, w, h, stride);
+                0 => 3,
+                1 => 5,
+                2 => 7,
+                _ => 9
+            };
         }
 
-        private void BtnFotoSec_Click(object sender, EventArgs e)
+        private void FiltreleriCalistir(bool ozelFotoMu = false)
         {
-            using (OpenFileDialog ofd = new OpenFileDialog { Filter = "Resim Dosyaları|*.jpg;*.jpeg;*.png;*.bmp" })
-            {
-                if (ofd.ShowDialog() == DialogResult.OK)
-                {
-                    using (Bitmap gecici = new Bitmap(ofd.FileName))
-                    {
-                        Bitmap yeniOrig = new Bitmap(gecici.Width, gecici.Height, PixelFormat.Format24bppRgb);
-                        using (Graphics g = Graphics.FromImage(yeniOrig))
-                            g.DrawImage(gecici, 0, 0, gecici.Width, gecici.Height);
+            if (aktifResim == null) return;
+            int k = SeciliSablonBoyutu();
+            string kEtiket = $"{k}×{k}";
+            double sigma = k / 3.0;
 
-                        _orijinalBitmap?.Dispose();
-                        _orijinalBitmap = yeniOrig;
-                    }
+            Stopwatch sw = Stopwatch.StartNew();
+            Bitmap meanImg = MeanFiltresiUygula(aktifResim, k);
+            sw.Stop();
+            long meanMs = sw.ElapsedMilliseconds;
 
-                    GorselAtaVeTemizle(pbOrijinal, new Bitmap(_orijinalBitmap));
-                    lblBoyut.Text = $"{_orijinalBitmap.Width}×{_orijinalBitmap.Height}";
-                    FiltreleriCalistir();
-                }
-            }
+            sw.Restart();
+            Bitmap medianImg = MedianFiltresiUygula(aktifResim, k);
+            sw.Stop();
+            long medianMs = sw.ElapsedMilliseconds;
+
+            sw.Restart();
+            Bitmap gaussImg = GaussFiltresiUygula(aktifResim, k, sigma);
+            sw.Stop();
+            long gaussMs = sw.ElapsedMilliseconds;
+
+            pbMean.Image?.Dispose();
+            pbMedian.Image?.Dispose();
+            pbGauss.Image?.Dispose();
+
+            pbMean.Image = meanImg;
+            pbMedian.Image = medianImg;
+            pbGauss.Image = gaussImg;
+
+            Bitmap refBmp = temizReferans ?? aktifResim;
+            double psnrMean = HesaplaPSNR(refBmp, meanImg);
+            double psnrMedian = HesaplaPSNR(refBmp, medianImg);
+            double psnrGauss = HesaplaPSNR(refBmp, gaussImg);
+
+            rozetMean.MetinGuncelle($"{kEtiket} • {psnrMean:F1} dB");
+            rozetMedian.MetinGuncelle($"{kEtiket} • {psnrMedian:F1} dB");
+            rozetGauss.MetinGuncelle($"{kEtiket} • {psnrGauss:F1} dB");
+
+            string enIyiAd = "Gauss";
+            double enIyiPsnr = psnrGauss;
+            if (psnrMedian > enIyiPsnr) { enIyiPsnr = psnrMedian; enIyiAd = "Median"; }
+            if (psnrMean > enIyiPsnr) { enIyiPsnr = psnrMean; enIyiAd = "Mean"; }
+
+            int tip = ozelFotoMu ? -1 : cmbResimTipi.SelectedIndex;
+            string dinamikYorum = DinamikYorumUret(tip, k, enIyiAd, enIyiPsnr);
+
+            lblAnalizMetin.Text =
+                $"KARŞILAŞTIRMA ({kEtiket} | σ={sigma:F2})\n" +
+                $"• Mean   : {meanMs} ms | PSNR: {psnrMean:F2} dB\n" +
+                $"• Median : {medianMs} ms | PSNR: {psnrMedian:F2} dB\n" +
+                $"• Gauss  : {gaussMs} ms | PSNR: {psnrGauss:F2} dB\n" +
+                $"• En Yüksek Sadakat: {enIyiAd} ({enIyiPsnr:F2} dB)\n\n" +
+                $"AKTİF GÖRÜNTÜ YORUMU:\n{dinamikYorum}";
+
+            lblAltBilgi.Text = $"[{kEtiket}] En başarılı filtre: {enIyiAd} ({enIyiPsnr:F2} dB) — Süreler: Mean {meanMs} ms, Median {medianMs} ms, Gauss {gaussMs} ms.";
         }
 
-        private void BtnSifirla_Click(object sender, EventArgs e)
+        private static string DinamikYorumUret(int tip, int k, string enIyiAd, double enIyiPsnr)
         {
-            _arayuzHazir = false;
-            cmbBoyut.SelectedIndex = 0;
-            trkSigma.Value = 12;
-            lblSigmaDeger.Text = "Gauss Sigma (σ): 1.2";
-            _arayuzHazir = true;
-            VarsayilanGorseliYukleVeCalistir();
+            string matrisNotu = k <= 3
+                ? "3×3 şablonda mikro dokular (kirpik, saç teli, ince çizgiler) korunur."
+                : k == 5
+                    ? "5×5 şablonda gürültü bastırma ile kenar netliği dengelenir."
+                    : $"{k}×{k} geniş şablonda ince yapılar komşularla karışarak silikleşir ve Median sıralama maliyeti artar.";
+
+            string tipNotu = tip switch
+            {
+                0 => "• Yüz, saç ve kirpik fotoğrafında Gauss merkez ağırlıklı yapısıyla kirpik/saç geçişlerini en doğal koruyan filtredir (3×3 Gauss ideal).\n• Mean keskin saç sınırlarını bulandırır; büyük Median ise ince kirpik tellerini bloklaştırarak yok eder.",
+                1 => "• Tekrar eden ince çizgi ve ızgaralarda 3×3 Gauss çizgi kontrastını korur.\n• Şablon boyutu çizgi aralığını aştığında (7×7, 9×9) Mean çizgileri griye bulandırır, Median ise ince çizgi hatlarını tamamen silebilir.",
+                2 => "• Manzara fotoğrafında ufuk çizgisi ve ağaç/dağ geçişlerinde Gauss (3×3 veya 5×5) halesiz yumuşatma sağlar.\n• Mean geniş gökyüzü-dağ sınırında kenar yayılması (blurring) oluşturur.",
+                3 => "• Tuz-biber (impuls) gürültüsünde açık ara kazanan Median filtresidir (temiz referansa göre en yüksek PSNR).\n• Mean ve Gauss uç (0/255) pikselleri komşulara dağıtarak gri lekeler bırakırken Median gürültüyü komşu medyanıyla tam temizler.",
+                _ => $"• Yüklenen özel fotoğrafta {k}×{k} şablon için en yüksek yapısal benzerliği {enIyiAd} ({enIyiPsnr:F2} dB) sağladı."
+            };
+
+            return $"{tipNotu}\n\nMATRİS BOYUTU ETKİSİ:\n• {matrisNotu}";
         }
 
-        private void FiltreleriCalistir()
+        private static Bitmap Format24Hazirla(Bitmap kaynak)
         {
-            if (_orijinalBitmap == null) return;
-
-            int n = SeciliBoyut();
-            double sigma = trkSigma.Value / 10.0;
-            int w = _orijinalBitmap.Width;
-            int h = _orijinalBitmap.Height;
-            byte[] origBuf = BitmapOku24(_orijinalBitmap, out int stride);
-
-            Stopwatch swMean = Stopwatch.StartNew();
-            byte[] meanBuf = MeanFiltresiUygula(origBuf, w, h, stride, n);
-            swMean.Stop();
-
-            Stopwatch swMedian = Stopwatch.StartNew();
-            byte[] medianBuf = MedianFiltresiUygula(origBuf, w, h, stride, n);
-            swMedian.Stop();
-
-            Stopwatch swGauss = Stopwatch.StartNew();
-            byte[] gaussBuf = GaussFiltresiUygula(origBuf, w, h, stride, n, sigma);
-            swGauss.Stop();
-
-            GorselAtaVeTemizle(pbMean, BitmapYaz24(meanBuf, w, h, stride));
-            GorselAtaVeTemizle(pbMedian, BitmapYaz24(medianBuf, w, h, stride));
-            GorselAtaVeTemizle(pbGauss, BitmapYaz24(gaussBuf, w, h, stride));
-
-            lblMeanDurum.Text = $"{n}x{n} • {swMean.ElapsedMilliseconds} ms";
-            lblMedianDurum.Text = $"{n}x{n} • {swMedian.ElapsedMilliseconds} ms";
-            lblGaussDurum.Text = $"{n}x{n} • {swGauss.ElapsedMilliseconds} ms";
-
-            lblDurum.Text = $"Tamamlandı: {n}x{n} şablon ile Mean ({swMean.ElapsedMilliseconds} ms), Median ({swMedian.ElapsedMilliseconds} ms) ve Gauss ({swGauss.ElapsedMilliseconds} ms) hesaplandı.";
-
-            lblOzet.Text =
-                $"SÜRELER ({n}x{n} | σ={sigma:F1}):\n" +
-                $"• Mean (Ortalama)  : {swMean.ElapsedMilliseconds} ms\n" +
-                $"• Median (Ortanca) : {swMedian.ElapsedMilliseconds} ms\n" +
-                $"• Gauss (Gaussian) : {swGauss.ElapsedMilliseconds} ms\n\n" +
-                "FİLTRE ÖZELLİKLERİ:\n" +
-                "• Mean: Tüm komşulara eşit ağırlık\n" +
-                "  verir; hızlıdır ancak kenarları\n" +
-                "  yumuşatıp bulanıklaştırır.\n" +
-                "• Median: Komşuları sıralayıp ortanca\n" +
-                "  değeri seçer; tuz-biber gürültüsünü\n" +
-                "  keskinliği koruyarak temizler.\n" +
-                "• Gauss: Merkeze yakın piksellere\n" +
-                "  daha yüksek ağırlık verir; doğal\n" +
-                "  bir yumuşatma sağlar.";
-        }
-
-        private static byte[] MeanFiltresiUygula(byte[] kaynak, int w, int h, int stride, int boyut)
-        {
-            byte[] cikis = new byte[h * stride];
-            int yari = boyut / 2;
-            double bolen = boyut * boyut;
-
-            for (int y = 0; y < h; y++)
-            {
-                int rowOut = y * stride;
-                for (int x = 0; x < w; x++)
-                {
-                    int tB = 0, tG = 0, tR = 0;
-                    for (int j = -yari; j <= yari; j++)
-                    {
-                        int ny = Math.Min(h - 1, Math.Max(0, y + j));
-                        int nRow = ny * stride;
-                        for (int i = -yari; i <= yari; i++)
-                        {
-                            int nx = Math.Min(w - 1, Math.Max(0, x + i));
-                            int nIdx = nRow + nx * 3;
-                            tB += kaynak[nIdx];
-                            tG += kaynak[nIdx + 1];
-                            tR += kaynak[nIdx + 2];
-                        }
-                    }
-
-                    int idxOut = rowOut + x * 3;
-                    cikis[idxOut] = Clamp((int)Math.Round(tB / bolen));
-                    cikis[idxOut + 1] = Clamp((int)Math.Round(tG / bolen));
-                    cikis[idxOut + 2] = Clamp((int)Math.Round(tR / bolen));
-                }
-            }
-            return cikis;
-        }
-
-        private static byte[] MedianFiltresiUygula(byte[] kaynak, int w, int h, int stride, int boyut)
-        {
-            byte[] cikis = new byte[h * stride];
-            int yari = boyut / 2;
-            int kapasite = boyut * boyut;
-            int orta = kapasite / 2;
-
-            byte[] bDizi = new byte[kapasite];
-            byte[] gDizi = new byte[kapasite];
-            byte[] rDizi = new byte[kapasite];
-
-            for (int y = 0; y < h; y++)
-            {
-                int rowOut = y * stride;
-                for (int x = 0; x < w; x++)
-                {
-                    int sayac = 0;
-                    for (int j = -yari; j <= yari; j++)
-                    {
-                        int ny = Math.Min(h - 1, Math.Max(0, y + j));
-                        int nRow = ny * stride;
-                        for (int i = -yari; i <= yari; i++)
-                        {
-                            int nx = Math.Min(w - 1, Math.Max(0, x + i));
-                            int nIdx = nRow + nx * 3;
-                            bDizi[sayac] = kaynak[nIdx];
-                            gDizi[sayac] = kaynak[nIdx + 1];
-                            rDizi[sayac] = kaynak[nIdx + 2];
-                            sayac++;
-                        }
-                    }
-
-                    Array.Sort(bDizi);
-                    Array.Sort(gDizi);
-                    Array.Sort(rDizi);
-
-                    int idxOut = rowOut + x * 3;
-                    cikis[idxOut] = bDizi[orta];
-                    cikis[idxOut + 1] = gDizi[orta];
-                    cikis[idxOut + 2] = rDizi[orta];
-                }
-            }
-            return cikis;
-        }
-
-        private static byte[] GaussFiltresiUygula(byte[] kaynak, int w, int h, int stride, int boyut, double sigma)
-        {
-            byte[] cikis = new byte[h * stride];
-            int yari = boyut / 2;
-            double[,] kernel = new double[boyut, boyut];
-            double toplam = 0;
-            double ikiSigmaKare = 2.0 * sigma * sigma;
-
-            for (int j = -yari; j <= yari; j++)
-            {
-                for (int i = -yari; i <= yari; i++)
-                {
-                    double val = Math.Exp(-(i * i + j * j) / ikiSigmaKare);
-                    kernel[j + yari, i + yari] = val;
-                    toplam += val;
-                }
-            }
-
-            for (int y = 0; y < h; y++)
-            {
-                int rowOut = y * stride;
-                for (int x = 0; x < w; x++)
-                {
-                    double tB = 0, tG = 0, tR = 0;
-                    for (int j = -yari; j <= yari; j++)
-                    {
-                        int ny = Math.Min(h - 1, Math.Max(0, y + j));
-                        int nRow = ny * stride;
-                        for (int i = -yari; i <= yari; i++)
-                        {
-                            int nx = Math.Min(w - 1, Math.Max(0, x + i));
-                            int nIdx = nRow + nx * 3;
-                            double a = kernel[j + yari, i + yari];
-                            tB += kaynak[nIdx] * a;
-                            tG += kaynak[nIdx + 1] * a;
-                            tR += kaynak[nIdx + 2] * a;
-                        }
-                    }
-
-                    int idxOut = rowOut + x * 3;
-                    cikis[idxOut] = Clamp((int)Math.Round(tB / toplam));
-                    cikis[idxOut + 1] = Clamp((int)Math.Round(tG / toplam));
-                    cikis[idxOut + 2] = Clamp((int)Math.Round(tR / toplam));
-                }
-            }
-            return cikis;
-        }
-
-        private static void GorselAtaVeTemizle(PictureBox pb, Bitmap yeniBmp)
-        {
-            Image eski = pb.Image;
-            pb.Image = yeniBmp;
-            if (!ReferenceEquals(eski, yeniBmp))
-                eski?.Dispose();
-            pb.Refresh();
-        }
-
-        private static byte[] BitmapOku24(Bitmap bmp, out int stride)
-        {
-            Rectangle rect = new Rectangle(0, 0, bmp.Width, bmp.Height);
-            BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
-            try
-            {
-                stride = data.Stride;
-                byte[] buf = new byte[stride * bmp.Height];
-                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
-                return buf;
-            }
-            finally
-            {
-                bmp.UnlockBits(data);
-            }
-        }
-
-        private static Bitmap BitmapYaz24(byte[] buf, int w, int h, int stride)
-        {
-            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
-            Rectangle rect = new Rectangle(0, 0, w, h);
-            BitmapData data = bmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
-            try
-            {
-                Marshal.Copy(buf, 0, data.Scan0, buf.Length);
-            }
-            finally
-            {
-                bmp.UnlockBits(data);
-            }
+            Bitmap bmp = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using Graphics g = Graphics.FromImage(bmp);
+            g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
             return bmp;
         }
 
-        private static byte Clamp(int deger) => (byte)(deger < 0 ? 0 : (deger > 255 ? 255 : deger));
+        private static void OrnekResimVeReferansUret(int tip, out Bitmap giris, out Bitmap referans)
+        {
+            if (tip == 0)
+            {
+                // 1. İnsan Yüzü, Saç ve Kirpik (Gerçek Fotoğraf: Lena / Kişi Önplan)
+                using Bitmap yuklenen = BitmapYardimcisi.OrnekGorselYukle("lena_rgb.jpg")
+                                     ?? BitmapYardimcisi.OrnekGorselYukle("kisi_onplan.jpg");
+                if (yuklenen != null)
+                {
+                    using Bitmap boy = BitmapYardimcisi.BoyutSinirla(yuklenen, 380);
+                    giris = Format24Hazirla(boy);
+                    referans = new Bitmap(giris);
+                    return;
+                }
+            }
+            else if (tip == 2)
+            {
+                // 3. Manzara Görüntüsü (Gerçek Fotoğraf)
+                using Bitmap yuklenen = BitmapYardimcisi.OrnekGorselYukle("manzara_arkaplan.jpg");
+                if (yuklenen != null)
+                {
+                    using Bitmap boy = BitmapYardimcisi.BoyutSinirla(yuklenen, 380);
+                    giris = Format24Hazirla(boy);
+                    referans = new Bitmap(giris);
+                    return;
+                }
+            }
+            else if (tip == 3)
+            {
+                // 4. Tuz-Biber Gürültülü Gerçek Fotoğraf (Temiz Referans ile PSNR ölçümü!)
+                using Bitmap temizKaynak = BitmapYardimcisi.OrnekGorselYukle("lena_rgb.jpg")
+                                        ?? BitmapYardimcisi.OrnekGorselYukle("manzara_arkaplan.jpg");
+                Bitmap temiz;
+                if (temizKaynak != null)
+                {
+                    using Bitmap boy = BitmapYardimcisi.BoyutSinirla(temizKaynak, 360);
+                    temiz = Format24Hazirla(boy);
+                }
+                else
+                {
+                    temiz = YedekSahneUret();
+                }
+
+                referans = new Bitmap(temiz);
+                giris = TuzBiberGurultusuEkle(temiz, oran: 0.085);
+                temiz.Dispose();
+                return;
+            }
+
+            // 2. Tekrar Eden Çizgiler ve Izgara Deseni (veya yedek)
+            int w = 360, h = 270;
+            Bitmap cizgili = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(cizgili))
+            {
+                g.SmoothingMode = SmoothingMode.None;
+                g.Clear(Color.White);
+
+                // Sık dikey çizgiler (sol yarı)
+                using Pen koyuKalem = new Pen(Color.FromArgb(15, 23, 42), 2);
+                for (int x = 10; x < w / 2 - 8; x += 6)
+                    g.DrawLine(koyuKalem, x, 14, x, h / 2 - 10);
+
+                // İnce 1px ve 3px tekrarlayan yatay çizgiler (sağ üst)
+                using Pen maviInce = new Pen(Color.FromArgb(2, 132, 199), 1);
+                using Pen kirmiziOrta = new Pen(Color.FromArgb(220, 38, 38), 2);
+                for (int y = 16; y < h / 2 - 10; y += 5)
+                    g.DrawLine((y % 10 == 1) ? kirmiziOrta : maviInce, w / 2 + 8, y, w - 14, y);
+
+                // Çapraz ızgara ve satranç dokusu (alt yarı)
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                for (int x = 14; x < w / 2 - 10; x += 8)
+                    g.DrawLine(Pens.DarkSlateBlue, x, h / 2 + 8, x + 45, h - 16);
+                for (int y = h / 2 + 10; y < h - 14; y += 8)
+                    g.DrawLine(Pens.Crimson, 14, y, w / 2 - 10, y);
+
+                for (int r = 0; r < 11; r++)
+                    for (int c = 0; c < 18; c++)
+                        if ((r + c) % 2 == 0)
+                            g.FillRectangle(Brushes.Black, w / 2 + 10 + c * 9, h / 2 + 12 + r * 10, 9, 10);
+            }
+
+            giris = cizgili;
+            referans = new Bitmap(cizgili);
+        }
+
+        private static Bitmap YedekSahneUret()
+        {
+            Bitmap bmp = new Bitmap(360, 260, PixelFormat.Format24bppRgb);
+            using Graphics g = Graphics.FromImage(bmp);
+            g.Clear(Color.FromArgb(65, 105, 150));
+            g.FillEllipse(Brushes.Gold, 40, 45, 110, 110);
+            g.FillRectangle(Brushes.Coral, 185, 55, 135, 130);
+            return bmp;
+        }
+
+        private static Bitmap TuzBiberGurultusuEkle(Bitmap temiz, double oran)
+        {
+            int w = temiz.Width, h = temiz.Height;
+            Bitmap gurultulu = Format24Hazirla(temiz);
+            BitmapData data = gurultulu.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
+            int stride = data.Stride;
+            byte[] buf = new byte[stride * h];
+            Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+            Random rnd = new Random(42);
+            int adet = (int)(w * h * oran);
+            for (int i = 0; i < adet; i++)
+            {
+                int x = rnd.Next(w);
+                int y = rnd.Next(h);
+                byte val = rnd.Next(2) == 0 ? (byte)255 : (byte)0;
+                int idx = y * stride + x * 3;
+                buf[idx] = val;
+                buf[idx + 1] = val;
+                buf[idx + 2] = val;
+            }
+
+            Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+            gurultulu.UnlockBits(data);
+            return gurultulu;
+        }
+
+        private static Bitmap MeanFiltresiUygula(Bitmap kaynak, int k)
+        {
+            int w = kaynak.Width, h = kaynak.Height, r = k / 2;
+            Bitmap sonuc = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+
+            BitmapData srcData = kaynak.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = sonuc.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            int stride = srcData.Stride;
+            byte[] srcBytes = new byte[stride * h];
+            byte[] dstBytes = new byte[stride * h];
+            Marshal.Copy(srcData.Scan0, srcBytes, 0, srcBytes.Length);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int sumB = 0, sumG = 0, sumR = 0, count = 0;
+                    for (int ky = -r; ky <= r; ky++)
+                    {
+                        int ny = Math.Clamp(y + ky, 0, h - 1);
+                        int rowOffset = ny * stride;
+                        for (int kx = -r; kx <= r; kx++)
+                        {
+                            int nx = Math.Clamp(x + kx, 0, w - 1);
+                            int idx = rowOffset + nx * 3;
+                            sumB += srcBytes[idx];
+                            sumG += srcBytes[idx + 1];
+                            sumR += srcBytes[idx + 2];
+                            count++;
+                        }
+                    }
+                    int dstIdx = y * stride + x * 3;
+                    dstBytes[dstIdx] = (byte)(sumB / count);
+                    dstBytes[dstIdx + 1] = (byte)(sumG / count);
+                    dstBytes[dstIdx + 2] = (byte)(sumR / count);
+                }
+            }
+
+            Marshal.Copy(dstBytes, 0, dstData.Scan0, dstBytes.Length);
+            kaynak.UnlockBits(srcData);
+            sonuc.UnlockBits(dstData);
+            return sonuc;
+        }
+
+        private static Bitmap MedianFiltresiUygula(Bitmap kaynak, int k)
+        {
+            int w = kaynak.Width, h = kaynak.Height, r = k / 2;
+            int pencereBoyutu = k * k;
+            Bitmap sonuc = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+
+            BitmapData srcData = kaynak.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = sonuc.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            int stride = srcData.Stride;
+            byte[] srcBytes = new byte[stride * h];
+            byte[] dstBytes = new byte[stride * h];
+            Marshal.Copy(srcData.Scan0, srcBytes, 0, srcBytes.Length);
+
+            byte[] listB = new byte[pencereBoyutu];
+            byte[] listG = new byte[pencereBoyutu];
+            byte[] listR = new byte[pencereBoyutu];
+            int mid = pencereBoyutu / 2;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int n = 0;
+                    for (int ky = -r; ky <= r; ky++)
+                    {
+                        int ny = Math.Clamp(y + ky, 0, h - 1);
+                        int rowOffset = ny * stride;
+                        for (int kx = -r; kx <= r; kx++)
+                        {
+                            int nx = Math.Clamp(x + kx, 0, w - 1);
+                            int idx = rowOffset + nx * 3;
+                            listB[n] = srcBytes[idx];
+                            listG[n] = srcBytes[idx + 1];
+                            listR[n] = srcBytes[idx + 2];
+                            n++;
+                        }
+                    }
+                    Array.Sort(listB);
+                    Array.Sort(listG);
+                    Array.Sort(listR);
+
+                    int dstIdx = y * stride + x * 3;
+                    dstBytes[dstIdx] = listB[mid];
+                    dstBytes[dstIdx + 1] = listG[mid];
+                    dstBytes[dstIdx + 2] = listR[mid];
+                }
+            }
+
+            Marshal.Copy(dstBytes, 0, dstData.Scan0, dstBytes.Length);
+            kaynak.UnlockBits(srcData);
+            sonuc.UnlockBits(dstData);
+            return sonuc;
+        }
+
+        private static Bitmap GaussFiltresiUygula(Bitmap kaynak, int k, double sigma)
+        {
+            int w = kaynak.Width, h = kaynak.Height, r = k / 2;
+            double[,] kernel = new double[k, k];
+            double toplamAgirlik = 0;
+
+            for (int ky = -r; ky <= r; ky++)
+            {
+                for (int kx = -r; kx <= r; kx++)
+                {
+                    double deger = Math.Exp(-(kx * kx + ky * ky) / (2.0 * sigma * sigma));
+                    kernel[ky + r, kx + r] = deger;
+                    toplamAgirlik += deger;
+                }
+            }
+
+            Bitmap sonuc = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            BitmapData srcData = kaynak.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = sonuc.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            int stride = srcData.Stride;
+            byte[] srcBytes = new byte[stride * h];
+            byte[] dstBytes = new byte[stride * h];
+            Marshal.Copy(srcData.Scan0, srcBytes, 0, srcBytes.Length);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    double sumB = 0, sumG = 0, sumR = 0;
+                    for (int ky = -r; ky <= r; ky++)
+                    {
+                        int ny = Math.Clamp(y + ky, 0, h - 1);
+                        int rowOffset = ny * stride;
+                        for (int kx = -r; kx <= r; kx++)
+                        {
+                            int nx = Math.Clamp(x + kx, 0, w - 1);
+                            int idx = rowOffset + nx * 3;
+                            double wgt = kernel[ky + r, kx + r];
+                            sumB += srcBytes[idx] * wgt;
+                            sumG += srcBytes[idx + 1] * wgt;
+                            sumR += srcBytes[idx + 2] * wgt;
+                        }
+                    }
+                    int dstIdx = y * stride + x * 3;
+                    dstBytes[dstIdx] = (byte)Math.Clamp((int)Math.Round(sumB / toplamAgirlik), 0, 255);
+                    dstBytes[dstIdx + 1] = (byte)Math.Clamp((int)Math.Round(sumG / toplamAgirlik), 0, 255);
+                    dstBytes[dstIdx + 2] = (byte)Math.Clamp((int)Math.Round(sumR / toplamAgirlik), 0, 255);
+                }
+            }
+
+            Marshal.Copy(dstBytes, 0, dstData.Scan0, dstBytes.Length);
+            kaynak.UnlockBits(srcData);
+            sonuc.UnlockBits(dstData);
+            return sonuc;
+        }
+
+        private static double HesaplaPSNR(Bitmap referans, Bitmap islenmis)
+        {
+            int w = Math.Min(referans.Width, islenmis.Width);
+            int h = Math.Min(referans.Height, islenmis.Height);
+
+            BitmapData d1 = referans.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData d2 = islenmis.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+
+            byte[] b1 = new byte[d1.Stride * h];
+            byte[] b2 = new byte[d2.Stride * h];
+            Marshal.Copy(d1.Scan0, b1, 0, b1.Length);
+            Marshal.Copy(d2.Scan0, b2, 0, b2.Length);
+
+            referans.UnlockBits(d1);
+            islenmis.UnlockBits(d2);
+
+            double mse = 0;
+            long ornekSayisi = 0;
+            for (int y = 0; y < h; y++)
+            {
+                int r1 = y * d1.Stride;
+                int r2 = y * d2.Stride;
+                for (int x = 0; x < w; x++)
+                {
+                    int db = b1[r1 + x * 3] - b2[r2 + x * 3];
+                    int dg = b1[r1 + x * 3 + 1] - b2[r2 + x * 3 + 1];
+                    int dr = b1[r1 + x * 3 + 2] - b2[r2 + x * 3 + 2];
+                    mse += (dr * dr + dg * dg + db * db) / 3.0;
+                    ornekSayisi++;
+                }
+            }
+
+            if (ornekSayisi == 0) return 0;
+            mse /= ornekSayisi;
+            if (mse < 1e-6) return 99.0;
+            return 10.0 * Math.Log10((255.0 * 255.0) / mse);
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            aktifResim?.Dispose();
+            temizReferans?.Dispose();
+            pbMean?.Image?.Dispose();
+            pbMedian?.Image?.Dispose();
+            pbGauss?.Image?.Dispose();
+            base.OnFormClosed(e);
+        }
     }
 }

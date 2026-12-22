@@ -59,7 +59,6 @@
     <Content Remove="OrnekGorseller\hafta3-7.jpg" />
     <Content Remove="OrnekGorseller\hafta3-8.jpg" />
     <Content Remove="OrnekGorseller\hafta3-9.jpg" />
-    <Content Remove="OrnekGorseller\kisi_onplan.jpg" />
     <Content Remove="OrnekGorseller\kucuk_test.png" />
     <Content Remove="OrnekGorseller\lena.png" />
     <Content Remove="OrnekGorseller\lena_rgb.jpg" />

@@ -880,6 +880,219 @@ namespace GoruntuIsleme
             return btn;
         }
 
+        /// <summary>
+        /// İstenen arka plan rengine sahip pürüzsüz yuvarlak kapsül (pill) Button üretir.
+        /// </summary>
+        public static Button YuvarlakButonOlustur(string metin, Color arkaPlan, Color yaziRengi, int genislik = 120, int yukseklik = 36)
+        {
+            bool acikZemin = arkaPlan == Color.White || (arkaPlan.R > 225 && arkaPlan.G > 235 && arkaPlan.B > 245);
+            Color gercekArka = arkaPlan == Color.White ? AcikMaviZemin : arkaPlan;
+            Color gercekYazi = arkaPlan == Color.White ? KoyuMaviYazi : yaziRengi;
+            Color cerceveRengi = acikZemin ? AcikMaviKenar : Color.Transparent;
+
+            Button btn = new Button
+            {
+                Text = metin,
+                Size = new Size(genislik, yukseklik),
+                BackColor = gercekArka,
+                ForeColor = gercekYazi,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI Semibold", 9.3f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btn.FlatAppearance.BorderSize = 0;
+
+            GraphicsPath KapsulYolu()
+            {
+                Rectangle rect = new Rectangle(1, 1, Math.Max(2, btn.Width - 3), Math.Max(2, btn.Height - 3));
+                return ModernKartPanel.YuvarlakKoseYolu(rect, rect.Height / 2);
+            }
+
+            void BolgeYenile()
+            {
+                if (btn.Width <= 4 || btn.Height <= 4) return;
+                using GraphicsPath yol = ModernKartPanel.YuvarlakKoseYolu(new Rectangle(0, 0, btn.Width, btn.Height), btn.Height / 2);
+                Region eski = btn.Region;
+                btn.Region = new Region(yol);
+                eski?.Dispose();
+            }
+
+            BolgeYenile();
+            btn.SizeChanged += (s, e) => BolgeYenile();
+
+            btn.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                using GraphicsPath yol = KapsulYolu();
+                using SolidBrush firca = new SolidBrush(btn.BackColor);
+                e.Graphics.FillPath(firca, yol);
+
+                if (cerceveRengi != Color.Transparent)
+                {
+                    using Pen kalem = new Pen(cerceveRengi, 1.3f);
+                    e.Graphics.DrawPath(kalem, yol);
+                }
+
+                TextRenderer.DrawText(
+                    e.Graphics,
+                    btn.Text,
+                    btn.Font,
+                    btn.ClientRectangle,
+                    btn.ForeColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            };
+
+            btn.Disposed += (s, e) =>
+            {
+                btn.Region?.Dispose();
+                btn.Region = null;
+            };
+
+            return btn;
+        }
+
+        /// <summary>
+        /// Yuvarlatılmış köşeli ModernKartPanel içinde başlık etiketi, hap rozet ve PictureBox üretir.
+        /// </summary>
+        public static ModernKartPanel ModernResimKartiOlustur(
+            string baslik,
+            string rozetMetin,
+            Color rozetArka,
+            Color rozetYazi,
+            out PictureBox pb,
+            out Label lblBaslikOut,
+            out Label lblRozet)
+        {
+            ModernKartPanel kart = new ModernKartPanel
+            {
+                Dock = DockStyle.Fill,
+                Margin = new Padding(8),
+                Padding = new Padding(14)
+            };
+
+            Panel pnlKartUst = new Panel
+            {
+                Dock = DockStyle.Top,
+                Height = 30,
+                BackColor = Color.White
+            };
+            kart.Controls.Add(pnlKartUst);
+
+            lblRozet = new Label
+            {
+                Text = rozetMetin,
+                Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
+                ForeColor = rozetYazi,
+                BackColor = rozetArka,
+                AutoSize = true,
+                Dock = DockStyle.Right,
+                Padding = new Padding(10, 3, 10, 3),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            void RozetYuvarlat(Label rLbl)
+            {
+                if (rLbl.Width <= 4 || rLbl.Height <= 4) return;
+                using var yol = ModernKartPanel.YuvarlakKoseYolu(new Rectangle(0, 0, rLbl.Width, rLbl.Height), rLbl.Height / 2);
+                Region eski = rLbl.Region;
+                rLbl.Region = new Region(yol);
+                eski?.Dispose();
+            }
+            lblRozet.SizeChanged += (s, e) => RozetYuvarlat((Label)s);
+            lblRozet.Disposed += (s, e) => { ((Label)s).Region?.Dispose(); ((Label)s).Region = null; };
+            pnlKartUst.Controls.Add(lblRozet);
+
+            lblBaslikOut = new Label
+            {
+                Text = baslik,
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold),
+                ForeColor = KoyuYazi,
+                BackColor = Color.White,
+                Dock = DockStyle.Left,
+                AutoSize = true,
+                Padding = new Padding(0, 3, 0, 0)
+            };
+            pnlKartUst.Controls.Add(lblBaslikOut);
+
+            pb = new PictureBox
+            {
+                Dock = DockStyle.Fill,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = TemaZemin
+            };
+            kart.Controls.Add(pb);
+            pb.BringToFront();
+
+            return kart;
+        }
+
+        public static ModernKartPanel ModernOzetPaneliOlustur(Point konum, Size boyut)
+        {
+            return new ModernKartPanel
+            {
+                Location = konum,
+                Size = boyut,
+                KartArkaPlan = AcikMaviZemin,
+                KenarlikRengi = AcikMaviKenar,
+                Padding = new Padding(12)
+            };
+        }
+
+        public static Panel ModernAltDurumCubuguOlustur(Form form, string rozetMetin, out Label lblDurum, out Label lblAltRozet)
+        {
+            Panel pnlAlt = new Panel
+            {
+                Dock = DockStyle.Bottom,
+                Height = 44,
+                BackColor = AcikMaviZemin,
+                Padding = new Padding(18, 8, 18, 8)
+            };
+            pnlAlt.Paint += (s, e) =>
+            {
+                using Pen ustCizgi = new Pen(AcikMaviKenar, 1.2f);
+                e.Graphics.DrawLine(ustCizgi, 0, 0, pnlAlt.Width, 0);
+            };
+
+            lblAltRozet = new Label
+            {
+                Text = rozetMetin,
+                Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
+                ForeColor = BirincilMavi,
+                BackColor = Color.White,
+                AutoSize = true,
+                Dock = DockStyle.Right,
+                Padding = new Padding(12, 4, 12, 4),
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            lblAltRozet.SizeChanged += (s, e) =>
+            {
+                Label l = (Label)s;
+                if (l.Width <= 4 || l.Height <= 4) return;
+                using var yol = ModernKartPanel.YuvarlakKoseYolu(new Rectangle(0, 0, l.Width, l.Height), l.Height / 2);
+                Region eski = l.Region;
+                l.Region = new Region(yol);
+                eski?.Dispose();
+            };
+            lblAltRozet.Disposed += (s, e) => { ((Label)s).Region?.Dispose(); ((Label)s).Region = null; };
+            pnlAlt.Controls.Add(lblAltRozet);
+
+            lblDurum = new Label
+            {
+                Text = "Hazır.",
+                UseMnemonic = false,
+                Font = new Font("Segoe UI Semibold", 9.1f),
+                ForeColor = KoyuMaviYazi,
+                BackColor = AcikMaviZemin,
+                Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            pnlAlt.Controls.Add(lblDurum);
+            lblDurum.BringToFront();
+
+            form.Controls.Add(pnlAlt);
+            return pnlAlt;
+        }
+
         public static void AnaFormaDon(Form mevcutForm)
         {
             Form1 anaForm = AnaFormuBul(mevcutForm) ?? new Form1();
@@ -988,7 +1201,8 @@ namespace GoruntuIsleme
                     ("Ödev 3 • W6–W7 Hazır Kodlu Algoritmalar", nameof(Hafta7Odev3), () => new Hafta7Odev3()),
                     ("Ödev 4 • 3 Farklı Compass Matris Türü", nameof(Hafta7Odev4), () => new Hafta7Odev4()),
                     ("Ödev 5 • Düz ve Dağınık Çizgide Açı Hesabı", nameof(Hafta7Odev5), () => new Hafta7Odev5()),
-                    ("Ödev 6 • Kirsch & List<int[,]> Uygulaması", nameof(Hafta7Odev6), () => new Hafta7Odev6())
+                    ("Ödev 6 • Kirsch & List<int[,]> Uygulaması", nameof(Hafta7Odev6), () => new Hafta7Odev6()),
+                    ("Ödev 7 (Araştırma) • Sobel Seam Carving", nameof(Hafta7Odev7), () => new Hafta7Odev7())
                 },
                 8 => new (string, string, Func<Form>)[]
                 {
@@ -1024,14 +1238,38 @@ namespace GoruntuIsleme
             };
         }
 
+        private sealed class ModernMenuRenkTablosu : ProfessionalColorTable
+        {
+            public override Color MenuBorder => AcikMaviKenar;
+            public override Color MenuItemBorder => AcikMaviKenar;
+            public override Color MenuItemSelected => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemSelectedGradientBegin => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemSelectedGradientEnd => Color.FromArgb(224, 242, 254);
+            public override Color MenuItemPressedGradientBegin => AcikMaviZemin;
+            public override Color MenuItemPressedGradientEnd => AcikMaviZemin;
+            public override Color ToolStripDropDownBackground => Color.White;
+            public override Color ImageMarginGradientBegin => Color.White;
+            public override Color ImageMarginGradientMiddle => Color.White;
+            public override Color ImageMarginGradientEnd => Color.White;
+            public override Color SeparatorDark => KartKenar;
+            public override Color SeparatorLight => Color.White;
+        }
+
+        private static ContextMenuStrip ModernMenuTemeliOlustur()
+        {
+            return new ContextMenuStrip
+            {
+                Font = new Font("Segoe UI", 9.3f),
+                BackColor = Color.White,
+                ForeColor = KoyuYazi,
+                ShowImageMargin = false,
+                Renderer = new ToolStripProfessionalRenderer(new ModernMenuRenkTablosu())
+            };
+        }
+
         public static ContextMenuStrip HaftaOdevMenusuOlustur(Form mevcutForm, int haftaNo, bool tumHaftalariEkle = false)
         {
-            ContextMenuStrip menu = new ContextMenuStrip
-            {
-                Font = new Font("Segoe UI", 9.2f),
-                BackColor = Color.White,
-                ForeColor = KoyuYazi
-            };
+            ContextMenuStrip menu = ModernMenuTemeliOlustur();
 
             string aktifAd = mevcutForm?.GetType().Name ?? string.Empty;
             var odevler = HaftaninOdevleriniGetir(haftaNo);
@@ -1040,8 +1278,9 @@ namespace GoruntuIsleme
                 bool aktifMi = string.Equals(aktifAd, formAdi, StringComparison.Ordinal);
                 ToolStripMenuItem oge = new ToolStripMenuItem((aktifMi ? "✓  " : "    ") + baslik)
                 {
-                    Font = aktifMi ? new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold) : menu.Font,
-                    ForeColor = aktifMi ? KoyuMaviYazi : KoyuYazi
+                    Font = aktifMi ? new Font("Segoe UI Semibold", 9.3f, FontStyle.Bold) : menu.Font,
+                    ForeColor = aktifMi ? KoyuMaviYazi : KoyuYazi,
+                    Padding = new Padding(6, 3, 10, 3)
                 };
                 oge.Click += (s, e) =>
                 {
@@ -1053,14 +1292,31 @@ namespace GoruntuIsleme
             if (tumHaftalariEkle)
             {
                 menu.Items.Add(new ToolStripSeparator());
-                ToolStripMenuItem tumu = new ToolStripMenuItem("    Tüm Haftalar (1–10)");
+                ToolStripMenuItem tumu = new ToolStripMenuItem("    Tüm Haftalar (1–10)")
+                {
+                    Padding = new Padding(6, 3, 10, 3)
+                };
+                if (tumu.DropDown is ToolStripDropDownMenu tumuAcilir)
+                    tumuAcilir.ShowImageMargin = false;
+
                 for (int h = 1; h <= 10; h++)
                 {
-                    ToolStripMenuItem haftaAlt = new ToolStripMenuItem($"Hafta {h}");
+                    ToolStripMenuItem haftaAlt = new ToolStripMenuItem($"Hafta {h}")
+                    {
+                        Padding = new Padding(6, 3, 10, 3)
+                    };
+                    if (haftaAlt.DropDown is ToolStripDropDownMenu haftaAcilir)
+                        haftaAcilir.ShowImageMargin = false;
+
                     foreach (var (baslik, formAdi, olustur) in HaftaninOdevleriniGetir(h))
                     {
                         bool aktifMi = string.Equals(aktifAd, formAdi, StringComparison.Ordinal);
-                        ToolStripMenuItem altOge = new ToolStripMenuItem((aktifMi ? "✓  " : "    ") + baslik);
+                        ToolStripMenuItem altOge = new ToolStripMenuItem((aktifMi ? "✓  " : "    ") + baslik)
+                        {
+                            Font = aktifMi ? new Font("Segoe UI Semibold", 9.3f, FontStyle.Bold) : menu.Font,
+                            ForeColor = aktifMi ? KoyuMaviYazi : KoyuYazi,
+                            Padding = new Padding(6, 3, 10, 3)
+                        };
                         altOge.Click += (s, e) =>
                         {
                             if (!aktifMi) FormGecisYap(mevcutForm, olustur());
@@ -1077,13 +1333,22 @@ namespace GoruntuIsleme
 
         public static ContextMenuStrip TumHaftalarMenusuOlustur(Form mevcutForm)
         {
-            ContextMenuStrip menu = new ContextMenuStrip { Font = new Font("Segoe UI", 9.2f), BackColor = Color.White };
+            ContextMenuStrip menu = ModernMenuTemeliOlustur();
             for (int h = 1; h <= 10; h++)
             {
-                ToolStripMenuItem haftaAlt = new ToolStripMenuItem($"Hafta {h}");
+                ToolStripMenuItem haftaAlt = new ToolStripMenuItem($"Hafta {h}")
+                {
+                    Padding = new Padding(6, 3, 10, 3)
+                };
+                if (haftaAlt.DropDown is ToolStripDropDownMenu haftaAcilir)
+                    haftaAcilir.ShowImageMargin = false;
+
                 foreach (var (baslik, _, olustur) in HaftaninOdevleriniGetir(h))
                 {
-                    ToolStripMenuItem altOge = new ToolStripMenuItem(baslik);
+                    ToolStripMenuItem altOge = new ToolStripMenuItem(baslik)
+                    {
+                        Padding = new Padding(6, 3, 10, 3)
+                    };
                     altOge.Click += (s, e) => FormGecisYap(mevcutForm, olustur());
                     haftaAlt.DropDownItems.Add(altOge);
                 }

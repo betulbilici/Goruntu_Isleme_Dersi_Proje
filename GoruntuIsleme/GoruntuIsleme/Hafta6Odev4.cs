@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -31,9 +31,6 @@ namespace GoruntuIsleme
         public Hafta6Odev4()
         {
             Text = "Hafta 6 - Ödev 4 | Çokgen Seçimli Bölgesel Netleştirme ve Bulanıklaştırma";
-            Size = new Size(1280, 780);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -43,72 +40,13 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            // 1. ÖNCE SAĞ KONTROL PANELİ
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 315,
-                BackColor = Color.White,
-                Padding = new Padding(16)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 6 - Ödev 4 | Çokgen Seçimli Netleştirme & Bulanıklaştırma",
+                "< Ödev 3", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev3()),
+                "Ödev 5 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev5()));
 
-            // 2. SONRA ÜST BAŞLIK BARI
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 395,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnSonraki = StilButon("Ödev 5 →", RenkMavi, Color.White, 115, 36);
-            btnSonraki.Margin = new Padding(8, 0, 0, 0);
-            btnSonraki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev5());
-            pnlNavButonlar.Controls.Add(btnSonraki);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 115, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 3", Color.White, RenkMavi, 115, 36);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta6Odev3());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 6 • Ödev 4",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Çokgen Seçimli Netleştirme && Bulanıklaştırma",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(215, 19)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 315);
 
             // SAĞ KONTROL PANELİ İÇERİĞİ
             Label lblPanelBaslik = new Label
@@ -177,13 +115,7 @@ namespace GoruntuIsleme
             rbBulGauss = new RadioButton { Text = "Gauss Filtresi 5x5", Location = new Point(12, 76), AutoSize = true, Font = new Font("Segoe UI", 9f), ForeColor = RenkMetinKoyu };
             grpBul.Controls.AddRange(new Control[] { rbBulMean, rbBulMedian, rbBulGauss });
 
-            Panel pnlOzet = new Panel
-            {
-                Location = new Point(16, 380),
-                Size = new Size(280, 270),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
+            ModernKartPanel pnlOzet = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(16, 380), new Size(280, 270));
             pnlSag.Controls.Add(pnlOzet);
 
             Label lblOzetBaslik = new Label
@@ -191,6 +123,7 @@ namespace GoruntuIsleme
                 Text = "NASIL KULLANILIR?",
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -205,6 +138,7 @@ namespace GoruntuIsleme
                        "• Seçili alanın DIŞI bulanıklaştırılır.",
                 Font = new Font("Segoe UI", 8.8f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
                 Size = new Size(256, 220)
             };
@@ -216,12 +150,13 @@ namespace GoruntuIsleme
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
                 RowCount = 1,
-                Padding = new Padding(16, 4, 16, 16)
+                BackColor = FormGezintiYardimcisi.TemaZemin,
+                Padding = new Padding(12, 8, 12, 12)
             };
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
             Controls.Add(tblKartlar);
-            tblKartlar.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tblKartlar);
 
             Panel kart1 = KartOlustur("Orijinal Görüntü (Köşeleri Tıklayın)", "0 Köşe", out pbOrijinal, out lblNoktaBilgi);
             pbOrijinal.Cursor = Cursors.Cross;
@@ -236,65 +171,12 @@ namespace GoruntuIsleme
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(8), Padding = new Padding(12) };
-
-            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 28, BackColor = Color.Transparent };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label
-            {
-                Text = rozetMetin,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                AutoSize = true,
-                Dock = DockStyle.Right,
-                Padding = new Padding(6, 3, 6, 3)
-            };
-            pnlKartUst.Controls.Add(lblRozet);
-
-            Label lbl = new Label
-            {
-                Text = baslik,
-                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Dock = DockStyle.Left,
-                AutoSize = true
-            };
-            pnlKartUst.Controls.Add(lbl);
-
-            pb = new PictureBox
-            {
-                Dock = DockStyle.Fill,
-                SizeMode = PictureBoxSizeMode.Zoom,
-                BackColor = Color.FromArgb(248, 250, 252)
-            };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
-
-            return kart;
+            return FormGezintiYardimcisi.ModernResimKartiOlustur(baslik, rozetMetin, RenkAcikMavi, RenkMavi, out pb, out _, out lblRozet);
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            bool doluMavi = (arkaPlan == RenkMavi);
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-            {
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, doluMavi, genislik, yukseklik);
-            }
-
-            Button btn = new Button
-            {
-                Text = metin,
-                Size = new Size(genislik, yukseklik),
-                BackColor = arkaPlan,
-                ForeColor = yaziRengi,
-                FlatStyle = FlatStyle.Flat,
-                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
-                Cursor = Cursors.Hand
-            };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         private async Task VarsayilanGorseliYukleVeCalistirAsync()

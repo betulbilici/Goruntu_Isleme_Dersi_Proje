@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -12,7 +12,7 @@ namespace GoruntuIsleme
     {
         private PictureBox pbOrijinal, pbEnerjiHaritasi, pbKirpilmisSonuc;
         private Label lblBoyut, lblEnerjiDurum, lblSonucBoyut, lblHedefGenislik, lblHedefYukseklik;
-        private TrackBar trkGenislikYuzde, trkYukseklikYuzde;
+        private ModernSurgu trkGenislikYuzde, trkYukseklikYuzde;
         private CheckBox chkDikisleriGoster;
         private Button btnUygula;
 
@@ -28,11 +28,7 @@ namespace GoruntuIsleme
 
         public Hafta7Odev7()
         {
-            Text = "Hafta 7 - Ödev 7 (Araştırma) | Sobel Tabanlı İçerik Kırması (Seam Carving)";
-            Size = new Size(1380, 820);
-            MinimumSize = new Size(1180, 740);
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = RenkArkaPlan;
+            Text = "Hafta 7 - Ödev 7 (Araştırma) | Sobel Tabanlı İçerik Kırpması (Seam Carving)";
             Font = new Font("Segoe UI", 9.5f);
 
             FormGezintiYardimcisi.FormuHazirla(this);
@@ -42,74 +38,13 @@ namespace GoruntuIsleme
 
         private void ArayuzuOlustur()
         {
-            Panel pnlSag = new Panel
-            {
-                Dock = DockStyle.Right,
-                Width = 335,
-                BackColor = Color.White,
-                Padding = new Padding(16)
-            };
-            Controls.Add(pnlSag);
+            Panel pnlUst = FormGezintiYardimcisi.UstBarOlustur(
+                this,
+                "Hafta 7 - Ödev 7 | Sobel Enerjili İçerik Tabanlı İmge Ölçekleme (Seam Carving)",
+                "< Ödev 6", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev6()),
+                "Hafta 8 >", () => FormGezintiYardimcisi.FormGecisYap(this, new Hafta8Odev1()));
 
-            Panel pnlUst = new Panel
-            {
-                Dock = DockStyle.Top,
-                Height = 68,
-                BackColor = RenkArkaPlan,
-                Padding = new Padding(16, 14, 16, 10)
-            };
-            Controls.Add(pnlUst);
-
-            FlowLayoutPanel pnlNavButonlar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Right,
-                Width = 415,
-                FlowDirection = FlowDirection.RightToLeft,
-                WrapContents = false,
-                BackColor = Color.Transparent,
-                Padding = new Padding(0, 2, 0, 0)
-            };
-            pnlUst.Controls.Add(pnlNavButonlar);
-
-            Button btnHafta8 = FormGezintiYardimcisi.OvalNavButonOlustur("Hafta 8 →", true, 120, 36);
-            btnHafta8.Margin = new Padding(8, 0, 0, 0);
-            btnHafta8.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta8Odev1());
-            pnlNavButonlar.Controls.Add(btnHafta8);
-
-            Button btnAnaMenu = StilButon("Ana Menü", Color.White, RenkMavi, 120, 36);
-            btnAnaMenu.Margin = new Padding(8, 0, 0, 0);
-            btnAnaMenu.FlatAppearance.BorderSize = 1;
-            btnAnaMenu.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnAnaMenu.Click += (s, e) => FormGezintiYardimcisi.AnaFormaDon(this);
-            pnlNavButonlar.Controls.Add(btnAnaMenu);
-
-            Button btnOnceki = StilButon("← Ödev 6", Color.White, RenkMavi, 110, 36);
-            btnOnceki.FlatAppearance.BorderSize = 1;
-            btnOnceki.FlatAppearance.BorderColor = Color.FromArgb(186, 230, 253);
-            btnOnceki.Click += (s, e) => FormGezintiYardimcisi.FormGecisYap(this, new Hafta7Odev6());
-            pnlNavButonlar.Controls.Add(btnOnceki);
-
-            Label lblRozet = new Label
-            {
-                Text = "Hafta 7 • Ödev 7",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                ForeColor = RenkMavi,
-                BackColor = RenkAcikMavi,
-                Location = new Point(20, 20),
-                Padding = new Padding(8, 4, 8, 4)
-            };
-            pnlUst.Controls.Add(lblRozet);
-
-            Label lblBaslik = new Label
-            {
-                Text = "Sobel Enerjili İçerik Tabanlı İmge Ölçekleme (Seam Carving)",
-                AutoSize = true,
-                Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
-                ForeColor = RenkMetinKoyu,
-                Location = new Point(195, 20)
-            };
-            pnlUst.Controls.Add(lblBaslik);
+            Panel pnlSag = FormGezintiYardimcisi.SagKontrolPaneliOlustur(this, 335);
 
             int icGen = 300;
 
@@ -160,12 +95,10 @@ namespace GoruntuIsleme
             };
             pnlSag.Controls.Add(lblHedefGenislik);
 
-            trkGenislikYuzde = new TrackBar
+            trkGenislikYuzde = new ModernSurgu
             {
                 Location = new Point(16, 156),
                 Width = icGen,
-                Height = 36,
-                AutoSize = false,
                 Minimum = 50,
                 Maximum = 100,
                 Value = 75,
@@ -179,17 +112,15 @@ namespace GoruntuIsleme
                 Text = "Hedef Yükseklik: %100",
                 ForeColor = RenkMetinKoyu,
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
-                Location = new Point(16, 196),
+                Location = new Point(16, 192),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblHedefYukseklik);
 
-            trkYukseklikYuzde = new TrackBar
+            trkYukseklikYuzde = new ModernSurgu
             {
-                Location = new Point(16, 218),
+                Location = new Point(16, 214),
                 Width = icGen,
-                Height = 36,
-                AutoSize = false,
                 Minimum = 60,
                 Maximum = 100,
                 Value = 100,
@@ -204,18 +135,12 @@ namespace GoruntuIsleme
                 Checked = true,
                 ForeColor = RenkMetinKoyu,
                 Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
-                Location = new Point(16, 260),
+                Location = new Point(16, 252),
                 AutoSize = true
             };
             pnlSag.Controls.Add(chkDikisleriGoster);
 
-            Panel pnlBilgi = new Panel
-            {
-                Location = new Point(16, 292),
-                Size = new Size(icGen, 420),
-                BackColor = Color.FromArgb(241, 248, 255),
-                Padding = new Padding(12)
-            };
+            ModernKartPanel pnlBilgi = FormGezintiYardimcisi.ModernOzetPaneliOlustur(new Point(16, 284), new Size(icGen, 370));
             pnlSag.Controls.Add(pnlBilgi);
 
             Label lblBilgiBaslik = new Label
@@ -223,6 +148,7 @@ namespace GoruntuIsleme
                 Text = "ALGORİTMA ADIMLARI",
                 Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 ForeColor = RenkLacivert,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 12),
                 AutoSize = true
             };
@@ -245,8 +171,9 @@ namespace GoruntuIsleme
                 }),
                 Font = new Font("Segoe UI", 8.4f),
                 ForeColor = RenkMetinKoyu,
+                BackColor = FormGezintiYardimcisi.AcikMaviZemin,
                 Location = new Point(12, 38),
-                Size = new Size(icGen - 24, 370)
+                Size = new Size(icGen - 24, 320)
             };
             pnlBilgi.Controls.Add(lblAciklama);
 
@@ -255,13 +182,14 @@ namespace GoruntuIsleme
                 Dock = DockStyle.Fill,
                 ColumnCount = 3,
                 RowCount = 1,
-                Padding = new Padding(14, 4, 14, 14)
+                BackColor = FormGezintiYardimcisi.TemaZemin,
+                Padding = new Padding(12, 8, 12, 12)
             };
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
             tblKartlar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
             Controls.Add(tblKartlar);
-            tblKartlar.BringToFront();
+            FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tblKartlar);
 
             tblKartlar.Controls.Add(KartOlustur("Orijinal Görüntü", "0×0", out pbOrijinal, out lblBoyut), 0, 0);
             tblKartlar.Controls.Add(KartOlustur("Sobel Enerji ve Dikiş Haritası", "Hazır", out pbEnerjiHaritasi, out lblEnerjiDurum), 1, 0);
@@ -309,30 +237,12 @@ namespace GoruntuIsleme
 
         private Panel KartOlustur(string baslik, string rozetMetin, out PictureBox pb, out Label lblRozet)
         {
-            Panel kart = new Panel { Dock = DockStyle.Fill, BackColor = RenkKart, Margin = new Padding(6), Padding = new Padding(10) };
-            Panel pnlKartUst = new Panel { Dock = DockStyle.Top, Height = 26, BackColor = Color.Transparent };
-            kart.Controls.Add(pnlKartUst);
-
-            lblRozet = new Label { Text = rozetMetin, Font = new Font("Segoe UI", 8f, FontStyle.Bold), ForeColor = RenkMavi, BackColor = RenkAcikMavi, AutoSize = true, Dock = DockStyle.Right, Padding = new Padding(5, 2, 5, 2) };
-            pnlKartUst.Controls.Add(lblRozet);
-
-            Label lbl = new Label { Text = baslik, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), ForeColor = RenkMetinKoyu, Dock = DockStyle.Left, AutoSize = true };
-            pnlKartUst.Controls.Add(lbl);
-
-            pb = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.Zoom, BackColor = Color.FromArgb(15, 23, 42) };
-            kart.Controls.Add(pb);
-            pb.BringToFront();
-            return kart;
+            return FormGezintiYardimcisi.ModernResimKartiOlustur(baslik, rozetMetin, RenkAcikMavi, RenkMavi, out pb, out _, out lblRozet);
         }
 
         private Button StilButon(string metin, Color arkaPlan, Color yaziRengi, int genislik, int yukseklik)
         {
-            if (arkaPlan == RenkMavi || arkaPlan == Color.White)
-                return FormGezintiYardimcisi.OvalNavButonOlustur(metin, arkaPlan == RenkMavi, genislik, yukseklik);
-
-            Button btn = new Button { Text = metin, Size = new Size(genislik, yukseklik), BackColor = arkaPlan, ForeColor = yaziRengi, FlatStyle = FlatStyle.Flat, Font = new Font("Segoe UI", 9.2f, FontStyle.Bold), Cursor = Cursors.Hand };
-            btn.FlatAppearance.BorderSize = 0;
-            return btn;
+            return FormGezintiYardimcisi.YuvarlakButonOlustur(metin, arkaPlan, yaziRengi, genislik, yukseklik);
         }
 
         private void BtnFotoSec_Click(object sender, EventArgs e)

@@ -11,10 +11,13 @@ namespace GoruntuIsleme
     public static class BitmapYardimcisi
     {
         /// <summary>
-        /// OrnekGorseller klasöründeki bir örnek fotoğrafı dosyayı kilitlemeden belleğe yükler.
+        /// OrnekGorseller klasöründeki veya gömülü kaynaklardaki (EmbeddedResource) bir örnek fotoğrafı
+        /// dosyayı kilitlemeden belleğe yükler.
         /// </summary>
         public static Bitmap OrnekGorselYukle(string dosyaAdi)
         {
+            if (string.IsNullOrWhiteSpace(dosyaAdi)) return null;
+
             string taban = AppDomain.CurrentDomain.BaseDirectory;
             string ciktiYolu = System.IO.Path.Combine(taban, "OrnekGorseller", dosyaAdi);
             if (System.IO.File.Exists(ciktiYolu))
@@ -33,6 +36,24 @@ namespace GoruntuIsleme
                     return new Bitmap(gecici);
                 }
             }
+
+            // Tek-dosya / publish veya EmbeddedResource durumunda gömülü kaynaklardan oku
+            var asm = System.Reflection.Assembly.GetExecutingAssembly();
+            string arananSonEk = "." + dosyaAdi.Replace('/', '.').Replace('\\', '.');
+            foreach (string kaynakAdi in asm.GetManifestResourceNames())
+            {
+                if (kaynakAdi.EndsWith(arananSonEk, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(kaynakAdi, dosyaAdi, StringComparison.OrdinalIgnoreCase))
+                {
+                    using var akis = asm.GetManifestResourceStream(kaynakAdi);
+                    if (akis != null)
+                    {
+                        using Bitmap gecici = new Bitmap(akis);
+                        return new Bitmap(gecici);
+                    }
+                }
+            }
+
             return null;
         }
 
