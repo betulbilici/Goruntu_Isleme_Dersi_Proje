@@ -6,7 +6,6 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp.Extensions;
 
 namespace GoruntuIsleme
 {
@@ -19,7 +18,6 @@ namespace GoruntuIsleme
         private ModernSurgu trkEsik, trkAlan, trkBoyut;
         private CheckBox chkGol;
         private readonly System.Windows.Forms.Timer zamanlayici = new() { Interval = 120 };
-        private OpenCvSharp.VideoCapture? kamera;
         private Bitmap? referans, guncel;
         private byte[]? referansPikselleri;
         private bool simulasyon;
@@ -96,7 +94,6 @@ namespace GoruntuIsleme
 
             Baslik("FOTO KAPAN KAYNAĞI");
             Buton("Deney Simülasyonunu Başlat", true, SimulasyonuBaslat);
-            Buton("Canlı Kamerayı Aç", false, KamerayiBaslat);
             Buton("Boş Sahne Referansını Al", false, ReferansiAl);
             Buton("Akışı Durdur", false, () => { AkisiDurdur(); lblDurum.Text = "Akış durduruldu."; });
             Buton("Boş Sahne Resmi Seç", false, () => ResimSec(true));
@@ -236,54 +233,13 @@ namespace GoruntuIsleme
             zamanlayici.Start();
         }
 
-        private void KamerayiBaslat()
-        {
-            AkisiDurdur();
-            simulasyon = false;
-            KaynakAta(ref referans, null);
-            KaynakAta(ref guncel, null);
-            referansPikselleri = null;
-            ResimAta(picReferans, null);
-            ResimAta(picGuncel, null);
-            ResimAta(picHamMaske, null);
-            ResimAta(picFiltre, null);
-            try
-            {
-                kamera = new OpenCvSharp.VideoCapture(0);
-                if (!kamera.IsOpened())
-                    throw new InvalidOperationException("Kamera bulunamadı veya kullanımda.");
-                lblDurum.Text = "Sahneyi boş bırakın, sonra Boş Sahne Referansını Al düğmesine basın.";
-                zamanlayici.Start();
-            }
-            catch (Exception ex)
-            {
-                AkisiDurdur();
-                lblDurum.Text = "Kamera açılamadı: " + ex.Message;
-            }
-        }
-
         private void YeniKare()
         {
             try
             {
-                if (simulasyon)
-                {
-                    adim = (adim + 1) % 10000;
-                    KaynakAta(ref guncel, DeneySahnesi(adim, false));
-                }
-                else if (kamera != null)
-                {
-                    using var mat = new OpenCvSharp.Mat();
-                    if (!kamera.Read(mat) || mat.Empty())
-                    {
-                        AkisiDurdur();
-                        lblDurum.Text = "Kamera görüntüsü kesildi.";
-                        return;
-                    }
-                    using Bitmap ham = BitmapConverter.ToBitmap(mat);
-                    KaynakAta(ref guncel, BitmapYardimcisi.BoyutSinirla(ham, 480));
-                }
-                else return;
+                if (!simulasyon) return;
+                adim = (adim + 1) % 10000;
+                KaynakAta(ref guncel, DeneySahnesi(adim, false));
                 HareketiAnalizEt();
             }
             catch (Exception ex)
@@ -338,8 +294,6 @@ namespace GoruntuIsleme
         {
             if (temizlendi) return;
             zamanlayici.Stop();
-            kamera?.Dispose();
-            kamera = null;
         }
 
         // GetPixel yerine pikselleri satır satır belleğe taşır;

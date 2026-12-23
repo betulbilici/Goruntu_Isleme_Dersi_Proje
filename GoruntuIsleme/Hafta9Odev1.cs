@@ -30,20 +30,17 @@ namespace GoruntuIsleme
         private enum KaynakModu
         {
             StatikResim,
-            CanliKamera,
-            VideoDosyasi,
             OrnekVideoSimulasyonu
         }
 
         private PictureBox picGiris, picSabitParlaklik, picNormalize, picGamma;
         private ModernSurgu trkSabit, trkAltSinir, trkGamma;
         private ModernHapRozet rozetGiris, rozetSabit, rozetNorm, rozetGamma;
-        private ModernHapButon btnKamera, btnSimulasyon, btnDuraklat;
+        private ModernHapButon btnSimulasyon, btnDuraklat;
         private Label lblGirisAralik, lblR, lblG, lblB, lblCozunurluk;
 
         private Bitmap orijinalResim;
         private Bitmap simTemelSahne;
-        private OpenCvSharp.VideoCapture videoYakala;
         private System.Windows.Forms.Timer akisZamanlayici;
         private KaynakModu aktifMod = KaynakModu.StatikResim;
         private bool kareIsleniyor = false;
@@ -95,7 +92,7 @@ namespace GoruntuIsleme
 
             Label lblKaynakBaslik = new Label
             {
-                Text = "VİDEO, KAMERA VE GÖRÜNTÜ",
+                Text = "ÖRNEK VİDEO VE GÖRÜNTÜ",
                 Location = new Point(x, y),
                 AutoSize = true,
                 Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold),
@@ -103,20 +100,10 @@ namespace GoruntuIsleme
             };
             y += 24;
 
-            btnKamera = FormGezintiYardimcisi.ModernButonOlustur("Canlı Kamerayı Başlat", true, w, 36);
-            btnKamera.Location = new Point(x, y);
-            btnKamera.Click += BtnKamera_Click;
-            y += 42;
-
-            ModernHapButon btnVideoSec = FormGezintiYardimcisi.ModernButonOlustur("Video Dosyası Seç", false, w, 34);
-            btnVideoSec.Location = new Point(x, y);
-            btnVideoSec.Click += BtnVideoSec_Click;
-            y += 40;
-
-            btnSimulasyon = FormGezintiYardimcisi.ModernButonOlustur("Örnek Gece Videosu Oynat", false, w, 34);
+            btnSimulasyon = FormGezintiYardimcisi.ModernButonOlustur("Örnek Gece Videosu Oynat", true, w, 36);
             btnSimulasyon.Location = new Point(x, y);
             btnSimulasyon.Click += BtnSimulasyon_Click;
-            y += 40;
+            y += 42;
 
             btnDuraklat = FormGezintiYardimcisi.ModernButonOlustur("Duraklat / Devam", false, w, 32);
             btnDuraklat.Location = new Point(x, y);
@@ -182,7 +169,7 @@ namespace GoruntuIsleme
 
             pnlSag.Controls.AddRange(new Control[]
             {
-                lblKaynakBaslik, btnKamera, btnVideoSec, btnSimulasyon, btnDuraklat,
+                lblKaynakBaslik, btnSimulasyon, btnDuraklat,
                 btnResimSec, btnOrnek, btnTemizle, kartIstatistik
             });
 
@@ -272,66 +259,6 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tbl);
         }
 
-        private void BtnKamera_Click(object sender, EventArgs e)
-        {
-            if (aktifMod == KaynakModu.CanliKamera)
-            {
-                AkisiDurdur();
-                return;
-            }
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeniKamera = new OpenCvSharp.VideoCapture(0);
-            if (!yeniKamera.IsOpened())
-            {
-                yeniKamera.Dispose();
-                MessageBox.Show(
-                    "Sistemde kullanılabilir bir kamera bulunamadı veya kamera başka bir uygulama tarafından kullanılıyor.",
-                    "Kamera Açılamadı",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
-
-            videoYakala = yeniKamera;
-            aktifMod = KaynakModu.CanliKamera;
-            duraklatildi = false;
-            anlikFps = 0;
-            btnKamera.Text = "Kamerayı Durdur";
-            btnDuraklat.Enabled = true;
-            btnDuraklat.Text = "Duraklat";
-            fpsOlcer.Restart();
-            akisZamanlayici.Start();
-        }
-
-        private void BtnVideoSec_Click(object sender, EventArgs e)
-        {
-            using OpenFileDialog dlg = new OpenFileDialog
-            {
-                Title = "Gece / Düşük Işık Video Dosyası Seç",
-                Filter = "Video Dosyaları|*.mp4;*.avi;*.mov;*.mkv;*.wmv|Tüm Dosyalar|*.*"
-            };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeniVideo = new OpenCvSharp.VideoCapture(dlg.FileName);
-            if (!yeniVideo.IsOpened())
-            {
-                yeniVideo.Dispose();
-                MessageBox.Show("Seçilen video dosyası açılamadı.", "Video Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            videoYakala = yeniVideo;
-            aktifMod = KaynakModu.VideoDosyasi;
-            duraklatildi = false;
-            anlikFps = 0;
-            btnDuraklat.Enabled = true;
-            btnDuraklat.Text = "Duraklat";
-            fpsOlcer.Restart();
-            akisZamanlayici.Start();
-        }
-
         private void BtnSimulasyon_Click(object sender, EventArgs e)
         {
             if (aktifMod == KaynakModu.OrnekVideoSimulasyonu)
@@ -415,15 +342,8 @@ namespace GoruntuIsleme
         private void AkisiDurdur()
         {
             akisZamanlayici?.Stop();
-            if (videoYakala != null)
-            {
-                videoYakala.Release();
-                videoYakala.Dispose();
-                videoYakala = null;
-            }
             aktifMod = KaynakModu.StatikResim;
             duraklatildi = false;
-            if (btnKamera != null) btnKamera.Text = "Canlı Kamerayı Başlat";
             if (btnSimulasyon != null) btnSimulasyon.Text = "Örnek Gece Videosu Oynat";
             if (btnDuraklat != null)
             {
@@ -439,33 +359,8 @@ namespace GoruntuIsleme
             kareIsleniyor = true;
             try
             {
-                Bitmap yeniKare = null;
-
-                if (aktifMod == KaynakModu.OrnekVideoSimulasyonu)
-                {
-                    yeniKare = OrnekGeceVideoKaresiOlustur(simTemelSahne, simKareNo++);
-                }
-                else if (videoYakala != null && videoYakala.IsOpened())
-                {
-                    using OpenCvSharp.Mat mat = new OpenCvSharp.Mat();
-                    bool ok = videoYakala.Read(mat);
-
-                    if ((!ok || mat.Empty()) && aktifMod == KaynakModu.VideoDosyasi)
-                    {
-                        videoYakala.Set(OpenCvSharp.VideoCaptureProperties.PosFrames, 0);
-                        ok = videoYakala.Read(mat);
-                    }
-
-                    if (!ok || mat.Empty())
-                    {
-                        AkisiDurdur();
-                        return;
-                    }
-
-                    using Bitmap ham = OpenCvSharp.Extensions.BitmapConverter.ToBitmap(mat);
-                    yeniKare = BitmapYardimcisi.BoyutSinirla(ham, 260);
-                }
-
+                if (aktifMod != KaynakModu.OrnekVideoSimulasyonu) return;
+                Bitmap yeniKare = OrnekGeceVideoKaresiOlustur(simTemelSahne, simKareNo++);
                 if (yeniKare == null) return;
 
                 double gecenSn = Math.Max(0.001, fpsOlcer.Elapsed.TotalSeconds);
@@ -477,13 +372,7 @@ namespace GoruntuIsleme
                 orijinalResim = yeniKare;
                 ResmiAta(picGiris, (Bitmap)orijinalResim.Clone());
 
-                string modEtiket = aktifMod switch
-                {
-                    KaynakModu.CanliKamera => "Kamera",
-                    KaynakModu.VideoDosyasi => "Video",
-                    _ => "Örnek Video"
-                };
-                rozetGiris.MetinGuncelle($"{modEtiket} ({anlikFps:F1} FPS)");
+                rozetGiris.MetinGuncelle($"Örnek Video ({anlikFps:F1} FPS)");
 
                 Uygula();
             }

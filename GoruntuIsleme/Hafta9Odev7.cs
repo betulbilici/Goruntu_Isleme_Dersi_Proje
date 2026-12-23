@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
-using OpenCvSharp.Extensions;
 
 namespace GoruntuIsleme
 {
@@ -16,10 +15,7 @@ namespace GoruntuIsleme
         private ModernSurgu trkIsik, trkEsik;
         private CheckBox chkTelafi;
         private Bitmap? referans, giris;
-        private OpenCvSharp.VideoCapture? kamera;
-        private readonly System.Windows.Forms.Timer zamanlayici = new() { Interval = 180 };
         private bool simulasyon;
-        private bool kameraReferansiHazir;
         private bool temizlendi;
 
         public Hafta9Odev7()
@@ -27,11 +23,6 @@ namespace GoruntuIsleme
             Text = "Hafta 9 - Ödev 7 | Değişen Işıkta Nesne Ayırma";
             FormGezintiYardimcisi.FormuHazirla(this);
             ArayuzuOlustur();
-            zamanlayici.Tick += (s, e) => KameraKaresiAl();
-            VisibleChanged += (s, e) =>
-            {
-                if (!Visible && !temizlendi) KamerayiDurdur();
-            };
             FormClosed += (s, e) =>
             {
                 KaynaklariTemizle();
@@ -96,9 +87,6 @@ namespace GoruntuIsleme
             Buton("Deney Simülasyonunu Aç", true, SimulasyonuBaslat);
             Buton("Boş Bant Resmi Seç", false, () => DosyaAc(true));
             Buton("Nesneli Bant Resmi Seç", false, () => DosyaAc(false));
-            Buton("Canlı Kamerayı Aç", false, KamerayiBaslat);
-            Buton("Boş Bant Referansını Al", false, KameraReferansiAl);
-            Buton("Kamerayı Durdur", false, KamerayiDurdur);
             y += 6;
 
             Baslik("AYDINLATMA VE EŞİKLEME");
@@ -181,14 +169,13 @@ namespace GoruntuIsleme
             {
                 using Bitmap ham = new Bitmap(yol);
                 Bitmap yeni = BitmapYardimcisi.BoyutSinirla(ham, 480);
-                if (simulasyon || kamera != null)
+                if (simulasyon)
                 {
                     KaynakAta(ref referans, null);
                     KaynakAta(ref giris, null);
                     ResimAta(picReferans, null);
                     ResimAta(picGiris, null);
                 }
-                KamerayiDurdur();
                 simulasyon = false;
                 trkIsik.Enabled = false;
                 if (bosBant)
@@ -252,76 +239,8 @@ namespace GoruntuIsleme
             Hesapla();
         }
 
-        private void KamerayiBaslat()
-        {
-            KamerayiDurdur();
-            simulasyon = false;
-            trkIsik.Enabled = false;
-            KaynakAta(ref referans, null);
-            KaynakAta(ref giris, null);
-            ResimAta(picReferans, null);
-            ResimAta(picGiris, null);
-            ResimAta(picDuzeltilmis, null);
-            ResimAta(picMaske, null);
-            try
-            {
-                kamera = new OpenCvSharp.VideoCapture(0);
-                if (!kamera.IsOpened())
-                    throw new InvalidOperationException("Kamera bulunamadı veya kullanımda.");
-                kameraReferansiHazir = false;
-                lblDurum.Text = "Bandı boşaltın ve Boş Bant Referansını Al düğmesine basın.";
-                zamanlayici.Start();
-            }
-            catch (Exception ex)
-            {
-                KamerayiDurdur();
-                lblDurum.Text = "Kamera açılamadı: " + ex.Message;
-            }
-        }
-
-        private void KameraKaresiAl()
-        {
-            if (kamera == null) return;
-            try
-            {
-                using var mat = new OpenCvSharp.Mat();
-                if (!kamera.Read(mat) || mat.Empty())
-                {
-                    KamerayiDurdur();
-                    lblDurum.Text = "Kamera görüntüsü kesildi.";
-                    return;
-                }
-                using Bitmap ham = BitmapConverter.ToBitmap(mat);
-                KaynakAta(ref giris, BitmapYardimcisi.BoyutSinirla(ham, 480));
-                ResimAta(picGiris, (Bitmap)giris!.Clone());
-                if (kameraReferansiHazir) Hesapla();
-            }
-            catch (Exception ex)
-            {
-                KamerayiDurdur();
-                lblDurum.Text = "Kamera hatası: " + ex.Message;
-            }
-        }
-
-        private void KameraReferansiAl()
-        {
-            if (kamera == null || giris == null)
-            {
-                lblDurum.Text = "Önce canlı kamerayı açın ve boş bandı gösterin.";
-                return;
-            }
-            KaynakAta(ref referans, (Bitmap)giris.Clone());
-            ResimAta(picReferans, (Bitmap)referans!.Clone());
-            kameraReferansiHazir = true;
-            Hesapla();
-        }
-
         private void KamerayiDurdur()
         {
-            zamanlayici.Stop();
-            kamera?.Dispose();
-            kamera = null;
-            kameraReferansiHazir = false;
         }
 
         private static int Gri(Color renk) => (renk.R + renk.G + renk.B) / 3;
@@ -396,7 +315,6 @@ namespace GoruntuIsleme
             if (temizlendi) return;
             temizlendi = true;
             KamerayiDurdur();
-            zamanlayici.Dispose();
             KaynakAta(ref referans, null);
             KaynakAta(ref giris, null);
             ResimAta(picReferans, null);

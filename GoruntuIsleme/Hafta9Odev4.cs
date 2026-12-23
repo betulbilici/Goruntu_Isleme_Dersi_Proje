@@ -22,19 +22,17 @@ namespace GoruntuIsleme
         private enum AkisModu
         {
             Statik,
-            Simulasyon,
-            Kamera
+            Simulasyon
         }
 
         private PictureBox picBantBos, picBantUrun, picFark, picIkiliSonuc;
         private ModernSurgu trkEsik;
         private ModernHapRozet rozetBos, rozetUrun, rozetFark, rozetMaske;
-        private ModernHapButon btnSimulasyon, btnKamera, btnBosKaydet;
+        private ModernHapButon btnSimulasyon, btnBosKaydet;
         private CheckBox chkUyarlamaliArkaPlan, chkIsikDengele, chkGolgeBastir, chkMorfoloji;
         private Label lblAltAnaliz;
 
         private Bitmap bosBant, urunluBant;
-        private OpenCvSharp.VideoCapture videoYakala;
         private System.Windows.Forms.Timer akisZamanlayici;
         private AkisModu aktifAkis = AkisModu.Statik;
         private bool kareIsleniyor = false;
@@ -79,7 +77,7 @@ namespace GoruntuIsleme
 
             Label lblCanli = new Label
             {
-                Text = "CANLI BANT / KAMERA AKIŞI",
+                Text = "BANT SİMÜLASYONU",
                 Location = new Point(x, y),
                 AutoSize = true,
                 Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
@@ -90,11 +88,6 @@ namespace GoruntuIsleme
             btnSimulasyon = FormGezintiYardimcisi.ModernButonOlustur("Bant Simülasyonu (Gündüz → Akşam)", true, w, 34);
             btnSimulasyon.Location = new Point(x, y);
             btnSimulasyon.Click += BtnSimulasyon_Click;
-            y += 40;
-
-            btnKamera = FormGezintiYardimcisi.ModernButonOlustur("Sabit Kamera Başlat", false, w, 34);
-            btnKamera.Location = new Point(x, y);
-            btnKamera.Click += BtnKamera_Click;
             y += 40;
 
             btnBosKaydet = FormGezintiYardimcisi.ModernButonOlustur("Anlık Kareyi Boş Bant Yap", false, w, 30);
@@ -214,7 +207,7 @@ namespace GoruntuIsleme
 
             pnlSag.Controls.AddRange(new Control[]
             {
-                lblCanli, btnSimulasyon, btnKamera, btnBosKaydet,
+                lblCanli, btnSimulasyon, btnBosKaydet,
                 lblKaynak, btnBosSec, btnUrunSec, btnOrnek, btnTemizle,
                 chkUyarlamaliArkaPlan, chkIsikDengele, chkGolgeBastir, chkMorfoloji,
                 kartBilgi
@@ -296,31 +289,6 @@ namespace GoruntuIsleme
             akisZamanlayici.Start();
         }
 
-        private void BtnKamera_Click(object sender, EventArgs e)
-        {
-            if (aktifAkis == AkisModu.Kamera)
-            {
-                AkisiDurdur();
-                return;
-            }
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeni = new OpenCvSharp.VideoCapture(0);
-            if (!yeni.IsOpened())
-            {
-                yeni.Dispose();
-                MessageBox.Show("Sistemde kullanılabilir bir sabit kamera bulunamadı.",
-                    "Kamera Açılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            videoYakala = yeni;
-            aktifAkis = AkisModu.Kamera;
-            btnKamera.Text = "Kamerayı Durdur";
-            btnBosKaydet.Enabled = true;
-            akisZamanlayici.Start();
-        }
-
         private void BtnBosKaydet_Click(object sender, EventArgs e)
         {
             if (urunluBant == null) return;
@@ -334,47 +302,20 @@ namespace GoruntuIsleme
         private void AkisiDurdur()
         {
             akisZamanlayici?.Stop();
-            if (videoYakala != null)
-            {
-                videoYakala.Release();
-                videoYakala.Dispose();
-                videoYakala = null;
-            }
             aktifAkis = AkisModu.Statik;
             if (btnSimulasyon != null) btnSimulasyon.Text = "Bant Simülasyonu (Gündüz → Akşam)";
-            if (btnKamera != null) btnKamera.Text = "Sabit Kamera Başlat";
             if (btnBosKaydet != null) btnBosKaydet.Enabled = false;
         }
 
         private void AkisZamanlayici_Tick(object sender, EventArgs e)
         {
-            if (IsDisposed || kareIsleniyor || aktifAkis == AkisModu.Statik) return;
+            if (IsDisposed || kareIsleniyor || aktifAkis != AkisModu.Simulasyon) return;
 
             kareIsleniyor = true;
             try
             {
-                Bitmap yeniKare = null;
-                string etiket = "Kamera";
-
-                if (aktifAkis == AkisModu.Simulasyon)
-                {
-                    yeniKare = BantSimulasyonKaresiUret(simKareNo++, out etiket, out bool urunVar);
-                    rozetUrun.MetinGuncelle($"{etiket} {(urunVar ? "• Ürün" : "• Boş")}");
-                }
-                else if (videoYakala != null && videoYakala.IsOpened())
-                {
-                    using OpenCvSharp.Mat mat = new OpenCvSharp.Mat();
-                    if (!videoYakala.Read(mat) || mat.Empty())
-                    {
-                        AkisiDurdur();
-                        return;
-                    }
-                    using Bitmap ham = OpenCvSharp.Extensions.BitmapConverter.ToBitmap(mat);
-                    yeniKare = BitmapYardimcisi.BoyutSinirla(ham, 320);
-                    if (bosBant == null)
-                        bosBant = (Bitmap)yeniKare.Clone();
-                    rozetUrun.MetinGuncelle("Canlı Kare");
-                }
+                Bitmap yeniKare = BantSimulasyonKaresiUret(simKareNo++, out string etiket, out bool urunVar);
+                rozetUrun.MetinGuncelle($"{etiket} {(urunVar ? "• Ürün" : "• Boş")}");
 
                 if (yeniKare == null || bosBant == null) return;
 

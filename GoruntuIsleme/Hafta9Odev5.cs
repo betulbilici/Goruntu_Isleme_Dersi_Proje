@@ -29,22 +29,19 @@ namespace GoruntuIsleme
         private enum AkisModu
         {
             Statik,
-            OtoSimulasyon,
-            CanliKamera,
-            VideoDosyasi
+            OtoSimulasyon
         }
 
         private PictureBox picKare1, picKare2, picFark, picNisan;
         private ModernSurgu trkEsik, trkHedefX, trkHedefY;
         private ModernHapRozet rozetK1, rozetK2, rozetFark, rozetNisan;
-        private ModernHapButon btnOtoSimulasyon, btnKamera;
+        private ModernHapButon btnOtoSimulasyon;
         private CheckBox chkGurultuTemizle;
         private Label lblHesap, lblAltAnaliz;
         private NumericUpDown numFovYatay, numFovDikey;
 
         private Bitmap kare1, kare2;
         private Bitmap arkaPlanOnbellek;
-        private OpenCvSharp.VideoCapture videoYakala;
         private System.Windows.Forms.Timer akisZamanlayici;
         private AkisModu aktifAkis = AkisModu.Statik;
         private bool kareIsleniyor = false;
@@ -103,16 +100,6 @@ namespace GoruntuIsleme
             btnOtoSimulasyon = FormGezintiYardimcisi.ModernButonOlustur("Otomatik Hedef Hareketini Başlat", true, w, 32);
             btnOtoSimulasyon.Location = new Point(x, y);
             btnOtoSimulasyon.Click += BtnOtoSimulasyon_Click;
-            y += 38;
-
-            btnKamera = FormGezintiYardimcisi.ModernButonOlustur("Canlı Kamera Hareket Sensörü", false, w, 32);
-            btnKamera.Location = new Point(x, y);
-            btnKamera.Click += BtnKamera_Click;
-            y += 38;
-
-            ModernHapButon btnVideoSec = FormGezintiYardimcisi.ModernButonOlustur("Video Dosyası Seç", false, w, 32);
-            btnVideoSec.Location = new Point(x, y);
-            btnVideoSec.Click += BtnVideoSec_Click;
             y += 40;
 
             Label lblKaynak = new Label
@@ -228,7 +215,7 @@ namespace GoruntuIsleme
 
             pnlSag.Controls.AddRange(new Control[]
             {
-                lblSensor, btnOtoSimulasyon, btnKamera, btnVideoSec,
+                lblSensor, btnOtoSimulasyon,
                 lblKaynak, btnKare1Sec, btnKare2Sec, btnOrnek, btnTemizle,
                 lblHedefY, trkHedefY, chkGurultuTemizle, lblFov, numFovYatay, numFovDikey, kartHesap
             });
@@ -317,140 +304,38 @@ namespace GoruntuIsleme
             akisZamanlayici.Start();
         }
 
-        private void BtnKamera_Click(object sender, EventArgs e)
-        {
-            if (aktifAkis == AkisModu.CanliKamera)
-            {
-                AkisiDurdur();
-                return;
-            }
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeni = new OpenCvSharp.VideoCapture(0);
-            if (!yeni.IsOpened())
-            {
-                yeni.Dispose();
-                MessageBox.Show("Sistemde kullanılabilir bir kamera bulunamadı.",
-                    "Kamera Açılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            videoYakala = yeni;
-            kare1?.Dispose(); kare1 = null;
-            kare2?.Dispose(); kare2 = null;
-            aktifAkis = AkisModu.CanliKamera;
-            btnKamera.Text = "Kamerayı Durdur";
-            akisZamanlayici.Start();
-        }
-
-        private void BtnVideoSec_Click(object sender, EventArgs e)
-        {
-            using OpenFileDialog dlg = new OpenFileDialog
-            {
-                Title = "Hareket Algılama İçin Video Seç",
-                Filter = "Video Dosyaları|*.mp4;*.avi;*.mov;*.mkv;*.wmv|Tüm Dosyalar|*.*"
-            };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeni = new OpenCvSharp.VideoCapture(dlg.FileName);
-            if (!yeni.IsOpened())
-            {
-                yeni.Dispose();
-                MessageBox.Show("Seçilen video dosyası açılamadı.", "Video Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            videoYakala = yeni;
-            kare1?.Dispose(); kare1 = null;
-            kare2?.Dispose(); kare2 = null;
-            aktifAkis = AkisModu.VideoDosyasi;
-            akisZamanlayici.Start();
-        }
-
         private void AkisiDurdur()
         {
             akisZamanlayici?.Stop();
-            if (videoYakala != null)
-            {
-                videoYakala.Release();
-                videoYakala.Dispose();
-                videoYakala = null;
-            }
             aktifAkis = AkisModu.Statik;
             if (btnOtoSimulasyon != null) btnOtoSimulasyon.Text = "Otomatik Hedef Hareketini Başlat";
-            if (btnKamera != null) btnKamera.Text = "Canlı Kamera Hareket Sensörü";
         }
 
         private void AkisZamanlayici_Tick(object sender, EventArgs e)
         {
-            if (IsDisposed || kareIsleniyor || aktifAkis == AkisModu.Statik) return;
+            if (IsDisposed || kareIsleniyor || aktifAkis != AkisModu.OtoSimulasyon) return;
 
             kareIsleniyor = true;
             try
             {
-                if (aktifAkis == AkisModu.OtoSimulasyon)
+                double aci = simAdim * 0.14;
+                simAdim++;
+                int hx = (int)Math.Round(160 + 100 * Math.Cos(aci));
+                int hy = (int)Math.Round(110 + 62 * Math.Sin(aci * 1.3));
+
+                programatikDegisim = true;
+                try
                 {
-                    double aci = simAdim * 0.14;
-                    simAdim++;
-                    int hx = (int)Math.Round(160 + 100 * Math.Cos(aci));
-                    int hy = (int)Math.Round(110 + 62 * Math.Sin(aci * 1.3));
-
-                    programatikDegisim = true;
-                    try
-                    {
-                        trkHedefX.Value = Math.Clamp(hx, trkHedefX.Minimum, trkHedefX.Maximum);
-                        trkHedefY.Value = Math.Clamp(hy, trkHedefY.Minimum, trkHedefY.Maximum);
-                        rozetK2.MetinGuncelle($"({trkHedefX.Value},{trkHedefY.Value})");
-                    }
-                    finally
-                    {
-                        programatikDegisim = false;
-                    }
-
-                    SimulasyonKaresiCizVeHesapla();
-                    return;
+                    trkHedefX.Value = Math.Clamp(hx, trkHedefX.Minimum, trkHedefX.Maximum);
+                    trkHedefY.Value = Math.Clamp(hy, trkHedefY.Minimum, trkHedefY.Maximum);
+                    rozetK2.MetinGuncelle($"({trkHedefX.Value},{trkHedefY.Value})");
+                }
+                finally
+                {
+                    programatikDegisim = false;
                 }
 
-                if (videoYakala == null || !videoYakala.IsOpened()) return;
-
-                using OpenCvSharp.Mat mat = new OpenCvSharp.Mat();
-                bool ok = videoYakala.Read(mat);
-                if ((!ok || mat.Empty()) && aktifAkis == AkisModu.VideoDosyasi)
-                {
-                    videoYakala.Set(OpenCvSharp.VideoCaptureProperties.PosFrames, 0);
-                    ok = videoYakala.Read(mat);
-                }
-
-                if (!ok || mat.Empty())
-                {
-                    AkisiDurdur();
-                    return;
-                }
-
-                using Bitmap ham = OpenCvSharp.Extensions.BitmapConverter.ToBitmap(mat);
-                Bitmap yeniKare = BitmapYardimcisi.BoyutSinirla(ham, 280);
-
-                if (kare1 == null)
-                {
-                    kare1 = yeniKare;
-                    ResmiAta(picKare1, (Bitmap)kare1.Clone());
-                    rozetK1.MetinGuncelle("t-1 Kare");
-                    return;
-                }
-
-                if (kare2 != null)
-                {
-                    kare1.Dispose();
-                    kare1 = kare2;
-                    ResmiAta(picKare1, (Bitmap)kare1.Clone());
-                }
-
-                kare2 = yeniKare;
-                ResmiAta(picKare2, (Bitmap)kare2.Clone());
-                rozetK1.MetinGuncelle("t-1 Kare");
-                rozetK2.MetinGuncelle("t Kare");
-                HedefiBulVeHesapla();
+                SimulasyonKaresiCizVeHesapla();
             }
             catch
             {

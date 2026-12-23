@@ -28,26 +28,18 @@ namespace GoruntuIsleme
         private ModernHapRozet rozetBelge, rozetArka, rozetFark, rozetSonuc;
         private CheckBox chkOtomatikArkaPlan;
         private ComboBox cmbCiktiModu;
-        private TextBox txtKameraKaynak;
-        private ModernHapButon btnKamera, btnArkaPlanYakala;
         private Label lblAltAnaliz, lblGamma;
 
         private Bitmap belgeResmi;
         private Bitmap arkaPlanResmi;
         private Bitmap tahminiArkaPlanOnbellek;
 
-        private OpenCvSharp.VideoCapture videoYakala;
-        private System.Windows.Forms.Timer akisZamanlayici;
-        private bool kameraAcik = false;
-        private bool kareIsleniyor = false;
         private bool programatikDegisim = false;
 
         public Hafta9Odev2()
         {
             Text = "Hafta 9 - Ödev 2 | Arka Plan Çıkarma ile Gölgeli Belge Okuma";
             FormGezintiYardimcisi.FormuHazirla(this);
-            akisZamanlayici = new System.Windows.Forms.Timer { Interval = 80 };
-            akisZamanlayici.Tick += AkisZamanlayici_Tick;
 
             ArayuzuOlustur();
             OrnekGolgeliBelgeYukle();
@@ -81,46 +73,6 @@ namespace GoruntuIsleme
             int w = 262;
             int y = 12;
 
-            Label lblKameraBaslik = new Label
-            {
-                Text = "SABİT KAMERA / TELEFON AKIŞI",
-                Location = new Point(x, y),
-                AutoSize = true,
-                Font = new Font("Segoe UI Semibold", 8.5f, FontStyle.Bold),
-                ForeColor = FormGezintiYardimcisi.KoyuMaviYazi
-            };
-            y += 20;
-
-            Label lblKaynakIpucu = new Label
-            {
-                Text = "USB Kamera (0, 1) veya IP Webcam URL:",
-                Location = new Point(x, y),
-                Size = new Size(w, 16),
-                Font = new Font("Segoe UI", 8.0f),
-                ForeColor = FormGezintiYardimcisi.AcikYazi
-            };
-            y += 18;
-
-            txtKameraKaynak = new TextBox
-            {
-                Location = new Point(x, y),
-                Size = new Size(w, 23),
-                Text = "0",
-                Font = new Font("Consolas", 9.0f)
-            };
-            y += 29;
-
-            btnKamera = FormGezintiYardimcisi.ModernButonOlustur("Sabit Kamerayı Başlat", true, w, 34);
-            btnKamera.Location = new Point(x, y);
-            btnKamera.Click += BtnKamera_Click;
-            y += 40;
-
-            btnArkaPlanYakala = FormGezintiYardimcisi.ModernButonOlustur("Anlık Kareyi Boş Arka Plan Yap", false, w, 32);
-            btnArkaPlanYakala.Location = new Point(x, y);
-            btnArkaPlanYakala.Enabled = false;
-            btnArkaPlanYakala.Click += BtnArkaPlanYakala_Click;
-            y += 40;
-
             Label lblKaynak = new Label
             {
                 Text = "BELGE VE ÖRNEK KAYNAKLAR",
@@ -131,7 +83,7 @@ namespace GoruntuIsleme
             };
             y += 20;
 
-            ModernHapButon btnBelgeSec = FormGezintiYardimcisi.ModernButonOlustur("Gölgeli Belge Seç", false, w, 34);
+            ModernHapButon btnBelgeSec = FormGezintiYardimcisi.ModernButonOlustur("Gölgeli Belge Seç", true, w, 34);
             btnBelgeSec.Location = new Point(x, y);
             btnBelgeSec.Click += BtnBelgeSec_Click;
             y += 40;
@@ -221,13 +173,12 @@ namespace GoruntuIsleme
                 new Point(x, y), new Size(w, 186), out Label lblBilgi);
             kartBilgi.Margin = new Padding(0, 0, 0, 14);
             lblBilgi.Font = new Font("Segoe UI", 8.3f);
-            lblBilgi.Text = "Sabit Kamera & Telefon Kullanımı\n\n" +
-                            "1. Telefonunuzu USB (DroidCam/Iriun sanal kamera 0/1) veya Wi-Fi (IP Webcam http://IP:8080/video) ile sabitleyin.\n\n" +
-                            "2. Boş kağıdı 'Anlık Kareyi Boş Arka Plan Yap' ile kaydedin, ardından kağıda yazılı/resimli belgeyi koyun; ortak gölge elenir.";
+            lblBilgi.Text = "Arka Plan Çıkarma Mantığı\n\n" +
+                            "1. Aynı ışık ve gölge altındaki boş kağıt görüntüsünü 'Boş Gölgeli Arka Plan Seç' ile yükleyin.\n\n" +
+                            "2. Yazılı/resimli belgeyi seçtiğinizde ortak gölge elenerek yalnızca yazı ve şekiller net olarak çıkarılır.";
 
             pnlSag.Controls.AddRange(new Control[]
             {
-                lblKameraBaslik, lblKaynakIpucu, txtKameraKaynak, btnKamera, btnArkaPlanYakala,
                 lblKaynak, btnBelgeSec, btnArkaPlanSec, btnOrnek1, btnOrnek2, btnTemizle,
                 lblMod, cmbCiktiModu, chkOtomatikArkaPlan, lblGamma, trkGamma, kartBilgi
             });
@@ -286,96 +237,8 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, tbl);
         }
 
-        private void BtnKamera_Click(object sender, EventArgs e)
-        {
-            if (kameraAcik)
-            {
-                AkisiDurdur();
-                return;
-            }
-
-            string kaynakMetin = (txtKameraKaynak.Text ?? "0").Trim();
-            OpenCvSharp.VideoCapture yeni;
-            if (int.TryParse(kaynakMetin, out int indeks))
-                yeni = new OpenCvSharp.VideoCapture(indeks);
-            else
-                yeni = new OpenCvSharp.VideoCapture(kaynakMetin);
-
-            if (!yeni.IsOpened())
-            {
-                yeni.Dispose();
-                MessageBox.Show(
-                    "Belirtilen sabit kamera veya telefon IP/USB yayın kaynağı açılamadı.\nLütfen bağlantıyı veya kamera indeksini (0, 1 ya da http://IP:8080/video) kontrol edin.",
-                    "Kamera Açılamadı",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Warning);
-                return;
-            }
-
-            videoYakala = yeni;
-            kameraAcik = true;
-            btnKamera.Text = "Kamerayı Durdur";
-            btnArkaPlanYakala.Enabled = true;
-            rozetBelge.MetinGuncelle("Canlı Kamera");
-            akisZamanlayici.Start();
-        }
-
-        private void BtnArkaPlanYakala_Click(object sender, EventArgs e)
-        {
-            if (belgeResmi == null) return;
-
-            arkaPlanResmi?.Dispose();
-            arkaPlanResmi = (Bitmap)belgeResmi.Clone();
-
-            programatikDegisim = true;
-            chkOtomatikArkaPlan.Checked = false;
-            programatikDegisim = false;
-
-            rozetArka.MetinGuncelle("Yakalandı");
-            Uygula();
-        }
-
-        private void AkisZamanlayici_Tick(object sender, EventArgs e)
-        {
-            if (IsDisposed || !kameraAcik || kareIsleniyor || videoYakala == null || !videoYakala.IsOpened())
-                return;
-
-            kareIsleniyor = true;
-            try
-            {
-                using OpenCvSharp.Mat mat = new OpenCvSharp.Mat();
-                if (!videoYakala.Read(mat) || mat.Empty())
-                {
-                    AkisiDurdur();
-                    return;
-                }
-
-                using Bitmap ham = OpenCvSharp.Extensions.BitmapConverter.ToBitmap(mat);
-                BelgeyiDegistir(BitmapYardimcisi.BoyutSinirla(ham, 320));
-                Uygula();
-            }
-            catch
-            {
-                AkisiDurdur();
-            }
-            finally
-            {
-                kareIsleniyor = false;
-            }
-        }
-
         private void AkisiDurdur()
         {
-            akisZamanlayici?.Stop();
-            if (videoYakala != null)
-            {
-                videoYakala.Release();
-                videoYakala.Dispose();
-                videoYakala = null;
-            }
-            kameraAcik = false;
-            if (btnKamera != null) btnKamera.Text = "Sabit Kamerayı Başlat";
-            if (btnArkaPlanYakala != null) btnArkaPlanYakala.Enabled = false;
         }
 
         private void BtnBelgeSec_Click(object sender, EventArgs e)

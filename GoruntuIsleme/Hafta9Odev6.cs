@@ -121,19 +121,16 @@ namespace GoruntuIsleme
         private enum AkisModu
         {
             Statik,
-            DeneySimulasyonu,
-            CanliKamera,
-            VideoDosyasi
+            DeneySimulasyonu
         }
 
         private PictureBox picKare1, picKare2, picMaske, picTakip;
         private ModernSurgu trkEsik, trkMinAlan;
         private ModernHapRozet rozetK1, rozetK2, rozetMaske, rozetTakip;
-        private ModernHapButon btnSimulasyon, btnKamera;
+        private ModernHapButon btnSimulasyon;
         private Label lblSonuc, lblAltAnaliz;
 
         private System.Windows.Forms.Timer animTimer;
-        private OpenCvSharp.VideoCapture videoYakala;
         private AkisModu aktifAkis = AkisModu.Statik;
         private bool kareIsleniyor = false;
 
@@ -191,16 +188,6 @@ namespace GoruntuIsleme
             btnSimulasyon = FormGezintiYardimcisi.ModernButonOlustur("Canlı Deney Ortamını Başlat", true, w, 34);
             btnSimulasyon.Location = new Point(x, y);
             btnSimulasyon.Click += BtnSimulasyon_Click;
-            y += 40;
-
-            btnKamera = FormGezintiYardimcisi.ModernButonOlustur("Canlı Kamera ile Takip", false, w, 32);
-            btnKamera.Location = new Point(x, y);
-            btnKamera.Click += BtnKamera_Click;
-            y += 38;
-
-            ModernHapButon btnVideoSec = FormGezintiYardimcisi.ModernButonOlustur("Video Dosyası Seç", false, w, 32);
-            btnVideoSec.Location = new Point(x, y);
-            btnVideoSec.Click += BtnVideoSec_Click;
             y += 40;
 
             Label lblDosyalar = new Label
@@ -269,7 +256,7 @@ namespace GoruntuIsleme
 
             pnlSag.Controls.AddRange(new Control[]
             {
-                lblKaynak, btnSimulasyon, btnKamera, btnVideoSec,
+                lblKaynak, btnSimulasyon,
                 lblDosyalar, btnKare1Sec, btnKare2Sec, btnSifirla, btnTemizle, kartSonuc
             });
 
@@ -403,146 +390,33 @@ namespace GoruntuIsleme
             animTimer.Start();
         }
 
-        private void BtnKamera_Click(object sender, EventArgs e)
-        {
-            if (aktifAkis == AkisModu.CanliKamera)
-            {
-                AkisiDurdur();
-                return;
-            }
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeni = new OpenCvSharp.VideoCapture(0);
-            if (!yeni.IsOpened())
-            {
-                yeni.Dispose();
-                MessageBox.Show("Sistemde kullanılabilir bir kamera bulunamadı.",
-                    "Kamera Açılamadı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            izleyici.Sifirla();
-            kare1?.Dispose(); kare1 = null;
-            kare2?.Dispose(); kare2 = null;
-            arkaPlanRef?.Dispose(); arkaPlanRef = null;
-            videoYakala = yeni;
-            aktifAkis = AkisModu.CanliKamera;
-            btnKamera.Text = "Kamerayı Durdur";
-            animTimer.Start();
-        }
-
-        private void BtnVideoSec_Click(object sender, EventArgs e)
-        {
-            using OpenFileDialog dlg = new OpenFileDialog
-            {
-                Title = "Ağaç / İnsan Takibi İçin Video Seç",
-                Filter = "Video Dosyaları|*.mp4;*.avi;*.mov;*.mkv;*.wmv|Tüm Dosyalar|*.*"
-            };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            AkisiDurdur();
-            OpenCvSharp.VideoCapture yeni = new OpenCvSharp.VideoCapture(dlg.FileName);
-            if (!yeni.IsOpened())
-            {
-                yeni.Dispose();
-                MessageBox.Show("Seçilen video dosyası açılamadı.", "Video Hatası", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            izleyici.Sifirla();
-            kare1?.Dispose(); kare1 = null;
-            kare2?.Dispose(); kare2 = null;
-            arkaPlanRef?.Dispose(); arkaPlanRef = null;
-            videoYakala = yeni;
-            aktifAkis = AkisModu.VideoDosyasi;
-            animTimer.Start();
-        }
-
         private void AkisiDurdur()
         {
             animTimer?.Stop();
-            if (videoYakala != null)
-            {
-                videoYakala.Release();
-                videoYakala.Dispose();
-                videoYakala = null;
-            }
             aktifAkis = AkisModu.Statik;
             if (btnSimulasyon != null) btnSimulasyon.Text = "Canlı Deney Ortamını Başlat";
-            if (btnKamera != null) btnKamera.Text = "Canlı Kamera ile Takip";
         }
 
         private void AnimTimer_Tick(object sender, EventArgs e)
         {
-            if (IsDisposed || kareIsleniyor || aktifAkis == AkisModu.Statik) return;
+            if (IsDisposed || kareIsleniyor || aktifAkis != AkisModu.DeneySimulasyonu) return;
 
             kareIsleniyor = true;
             try
             {
-                if (aktifAkis == AkisModu.DeneySimulasyonu)
-                {
-                    Bitmap yeniKare = DeneySahnesiOlustur(zeminOnbellek, animAdim, sadeceDuraganArkaPlan: false);
-                    if (kare2 != null)
-                    {
-                        kare1?.Dispose();
-                        kare1 = kare2;
-                        ResmiAta(picKare1, (Bitmap)kare1.Clone());
-                    }
-                    kare2 = yeniKare;
-                    ResmiAta(picKare2, (Bitmap)kare2.Clone());
-                    rozetK2.MetinGuncelle($"Adım #{animAdim}");
-                    animAdim = (animAdim + 1) % 24;
-
-                    AgacVeInsanAyirtEt(izleyiciKullan: true);
-                    return;
-                }
-
-                if (videoYakala == null || !videoYakala.IsOpened()) return;
-
-                using OpenCvSharp.Mat mat = new OpenCvSharp.Mat();
-                bool ok = videoYakala.Read(mat);
-                if ((!ok || mat.Empty()) && aktifAkis == AkisModu.VideoDosyasi)
-                {
-                    videoYakala.Set(OpenCvSharp.VideoCaptureProperties.PosFrames, 0);
-                    ok = videoYakala.Read(mat);
-                    izleyici.Sifirla();
-                }
-
-                if (!ok || mat.Empty())
-                {
-                    AkisiDurdur();
-                    return;
-                }
-
-                using Bitmap ham = OpenCvSharp.Extensions.BitmapConverter.ToBitmap(mat);
-                Bitmap kare = BitmapYardimcisi.BoyutSinirla(ham, 280);
-
-                if (kare1 == null)
-                {
-                    kare1 = kare;
-                    arkaPlanRef = (Bitmap)kare.Clone();
-                    ResmiAta(picKare1, (Bitmap)kare1.Clone());
-                    return;
-                }
-
+                Bitmap yeniKare = DeneySahnesiOlustur(zeminOnbellek, animAdim, sadeceDuraganArkaPlan: false);
                 if (kare2 != null)
                 {
-                    kare1.Dispose();
+                    kare1?.Dispose();
                     kare1 = kare2;
                     ResmiAta(picKare1, (Bitmap)kare1.Clone());
                 }
-
-                kare2 = kare;
+                kare2 = yeniKare;
                 ResmiAta(picKare2, (Bitmap)kare2.Clone());
-                AgacInsanAnalizSonucu sonuc = AgacVeInsanAyirtEt(izleyiciKullan: true);
+                rozetK2.MetinGuncelle($"Adım #{animAdim}");
+                animAdim = (animAdim + 1) % 24;
 
-                // Kamera/video modunda arka planı insan dışı bölgelerde yavaşça güncelle
-                if (sonuc != null && arkaPlanRef != null)
-                {
-                    Bitmap yeniRef = ArkaPlanYavasGuncelle(arkaPlanRef, kare2, sonuc.Nesneler, 0.08);
-                    arkaPlanRef.Dispose();
-                    arkaPlanRef = yeniRef;
-                }
+                AgacVeInsanAyirtEt(izleyiciKullan: true);
             }
             catch
             {
