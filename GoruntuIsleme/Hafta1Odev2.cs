@@ -1,8 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -61,7 +60,7 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "Daire & Matris Parametreleri",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 18),
                 AutoSize = true
@@ -72,7 +71,7 @@ namespace GoruntuIsleme
             Label lblBoyut = new Label
             {
                 Text = "Matris Boyutu (N × N):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 62),
                 AutoSize = true
@@ -92,7 +91,7 @@ namespace GoruntuIsleme
             Label lblYaricap = new Label
             {
                 Text = "Daire Yarıçapı (r piksel):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 130),
                 AutoSize = true
@@ -137,7 +136,7 @@ namespace GoruntuIsleme
                 "d = √((i - cy)² + (j - cx)²)\n\n" +
                 "• d < r ise piksel = 255 (Beyaz)\n" +
                 "• d ≥ r ise piksel = 0 (Siyah)\n\n" +
-                "8-bit tek kanallı (CV_8UC1) ikili (binary) matris üzerinde pikseller doğrudan hesaplanır.";
+                "24-bit Bitmap üzerinde Öklid uzaklığına göre pikseller doğrudan hesaplanır.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Tek Geniş Kart + Alt Analiz Şeridi)
@@ -173,11 +172,11 @@ namespace GoruntuIsleme
 
             Label sonucBaslik = new Label
             {
-                Text = "Oluşturulan Siyah-Beyaz Görüntü (CV_8UC1 Matris)",
+                Text = "Oluşturulan Siyah-Beyaz Görüntü (System.Drawing)",
                 UseMnemonic = false,
                 AutoSize = true,
                 Location = new Point(0, 5),
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
             };
@@ -191,8 +190,8 @@ namespace GoruntuIsleme
 
             void RozetleriHizala()
             {
-                rozetYaricap.Location = new Point(pnlKartUst.Width - rozetYaricap.Width - 2, 3);
-                rozetBoyut.Location = new Point(rozetYaricap.Left - rozetBoyut.Width - 8, 3);
+                rozetYaricap.Location = new Point(Math.Max(0, pnlKartUst.Width - rozetYaricap.Width - 2), 3);
+                rozetBoyut.Location = new Point(Math.Max(0, rozetYaricap.Left - rozetBoyut.Width - 8), 3);
             }
 
             pnlKartUst.Resize += (s, e) => RozetleriHizala();
@@ -224,7 +223,7 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
 
-        // Orijinal görüntü işleme algoritması
+        // Saf System.Drawing (Bitmap) ile Öklid uzaklığına göre daire çizimi
         private void btnOlustur_Click(object sender, EventArgs e)
         {
             try
@@ -241,28 +240,26 @@ namespace GoruntuIsleme
 
                 double merkezX = N / 2.0;
                 double merkezY = N / 2.0;
+                double rKare = R * R;
 
-                using (Mat matris = new Mat(N, N, MatType.CV_8UC1))
+                Bitmap bmp = new Bitmap(N, N, PixelFormat.Format24bppRgb);
+
+                for (int y = 0; y < N; y++)
                 {
-                    for (int i = 0; i < N; i++)
+                    double dy = y - merkezY;
+                    for (int x = 0; x < N; x++)
                     {
-                        for (int j = 0; j < N; j++)
-                        {
-                            double mesafe = Math.Sqrt(
-                                Math.Pow(i - merkezY, 2) +
-                                Math.Pow(j - merkezX, 2));
+                        double dx = x - merkezX;
+                        double mesafeKare = dx * dx + dy * dy;
 
-                            if (mesafe < R)
-                                matris.Set<byte>(i, j, 255);
-                            else
-                                matris.Set<byte>(i, j, 0);
-                        }
+                        Color renk = mesafeKare < rKare ? Color.White : Color.Black;
+                        bmp.SetPixel(x, y, renk);
                     }
-
-                    picGoruntu.Image?.Dispose();
-                    picGoruntu.Image = BitmapConverter.ToBitmap(matris);
-                    picGoruntu.SizeMode = PictureBoxSizeMode.Zoom;
                 }
+
+                picGoruntu.Image?.Dispose();
+                picGoruntu.Image = bmp;
+                picGoruntu.SizeMode = PictureBoxSizeMode.Zoom;
 
                 rozetBoyut?.MetinGuncelle($"{N} × {N}");
                 rozetYaricap?.MetinGuncelle($"r = {R} px");

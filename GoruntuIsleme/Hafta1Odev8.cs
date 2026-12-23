@@ -1,16 +1,16 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 
 namespace GoruntuIsleme
 {
     public partial class Hafta1Odev8 : Form
     {
-        private Mat yuklenenMat = null;
+        private Bitmap? yuklenenBitmap;
         private bool varsayilanGoruntuKullaniliyor = true;
         private ModernHapRozet rozetDurum;
         private Label lblBilgi;
@@ -75,16 +75,16 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "Kuantizasyon Ayarları",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(18, 18),
+                Location = new Point(18, 18),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblKontrolBaslik);
 
             // Resim Seç Butonu
             ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Resim Seç", true, 252, 40);
-            btnModernResimSec.Location = new System.Drawing.Point(18, 52);
+            btnModernResimSec.Location = new Point(18, 52);
             btnModernResimSec.Click += BtnResimSec_Click;
             pnlSag.Controls.Add(btnModernResimSec);
 
@@ -92,16 +92,16 @@ namespace GoruntuIsleme
             Label lblMod = new Label
             {
                 Text = "İşlem Modu:",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(18, 106),
+                Location = new Point(18, 106),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblMod);
 
             cmbMod.Parent?.Controls.Remove(cmbMod);
-            cmbMod.Location = new System.Drawing.Point(18, 130);
-            cmbMod.Size = new System.Drawing.Size(252, 32);
+            cmbMod.Location = new Point(18, 130);
+            cmbMod.Size = new Size(252, 32);
             cmbMod.Font = new Font("Segoe UI", 9.8f);
             if (cmbMod.Items.Count > 0 && cmbMod.SelectedIndex < 0)
             {
@@ -109,7 +109,7 @@ namespace GoruntuIsleme
             }
             cmbMod.SelectedIndexChanged += (s, e) =>
             {
-                if (varsayilanGoruntuKullaniliyor || yuklenenMat == null)
+                if (varsayilanGoruntuKullaniliyor || yuklenenBitmap == null)
                     VarsayilanGoruntuyuYukle();
                 else
                     OnizlemeGoruntusunuGoster();
@@ -118,20 +118,20 @@ namespace GoruntuIsleme
 
             // Tüm Bitleri Oluştur Butonu
             ModernHapButon btnModernUygula = FormGezintiYardimcisi.ModernButonOlustur("⚡ Tüm Bitleri Oluştur (8)", false, 252, 40);
-            btnModernUygula.Location = new System.Drawing.Point(18, 174);
+            btnModernUygula.Location = new Point(18, 174);
             btnModernUygula.Click += BtnUygula_Click;
             pnlSag.Controls.Add(btnModernUygula);
 
             // Temizle Butonu
             ModernHapButon btnTemizle = FormGezintiYardimcisi.ModernButonOlustur("🔄 Temizle", false, 252, 36);
-            btnTemizle.Location = new System.Drawing.Point(18, 222);
+            btnTemizle.Location = new Point(18, 222);
             btnTemizle.Click += BtnTemizle_Click;
             pnlSag.Controls.Add(btnTemizle);
 
             // Açık Mavi Teorik Açıklama Kartı (Designer'daki label9 metnini de destekler)
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new System.Drawing.Point(18, 272),
-                boyut: new System.Drawing.Size(252, 310),
+                konum: new Point(18, 272),
+                boyut: new Size(252, 310),
                 icerikEtiketi: out lblBilgi
             );
             lblBilgi.Text = !string.IsNullOrWhiteSpace(label9.Text)
@@ -233,8 +233,8 @@ namespace GoruntuIsleme
                 Text = baslik,
                 UseMnemonic = false,
                 AutoSize = true,
-                Location = new System.Drawing.Point(0, 3),
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Location = new Point(0, 3),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
             };
@@ -243,10 +243,10 @@ namespace GoruntuIsleme
             if (sagUstRozet != null)
             {
                 sagUstRozet.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-                sagUstRozet.Location = new System.Drawing.Point(pnlKartUst.Width - sagUstRozet.Width - 2, 1);
+                sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 1);
                 pnlKartUst.Resize += (s, e) =>
                 {
-                    sagUstRozet.Location = new System.Drawing.Point(pnlKartUst.Width - sagUstRozet.Width - 2, 1);
+                    sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 1);
                 };
                 pnlKartUst.Controls.Add(sagUstRozet);
             }
@@ -270,7 +270,7 @@ namespace GoruntuIsleme
             try
             {
                 Assembly asm = Assembly.GetExecutingAssembly();
-                string kaynakAdi = Array.Find(
+                string? kaynakAdi = Array.Find(
                     asm.GetManifestResourceNames(),
                     n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
                       || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
@@ -278,23 +278,21 @@ namespace GoruntuIsleme
                 if (kaynakAdi == null)
                     return;
 
-                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat okunan = BitmapConverter.ToMat(bmp))
-                {
-                    if (okunan.Empty())
-                        return;
+                using Stream? stream = asm.GetManifestResourceStream(kaynakAdi);
+                if (stream == null)
+                    return;
 
-                    yuklenenMat?.Dispose();
-                    yuklenenMat = new Mat();
-                    if (okunan.Channels() == 1)
-                        Cv2.CvtColor(okunan, yuklenenMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        okunan.CopyTo(yuklenenMat);
+                using Bitmap okunan = new Bitmap(stream);
+                Bitmap kopya = okunan.PixelFormat == PixelFormat.Format24bppRgb
+                    ? (Bitmap)okunan.Clone()
+                    : okunan.Clone(new Rectangle(0, 0, okunan.Width, okunan.Height), PixelFormat.Format24bppRgb);
 
-                    varsayilanGoruntuKullaniliyor = true;
-                    OnizlemeGoruntusunuGoster();
-                }
+                Bitmap? eski = yuklenenBitmap;
+                yuklenenBitmap = kopya;
+                eski?.Dispose();
+
+                varsayilanGoruntuKullaniliyor = true;
+                OnizlemeGoruntusunuGoster();
             }
             catch
             {
@@ -302,9 +300,82 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap GriyeCevir24bpp(Bitmap kaynak)
+        {
+            int genislik = kaynak.Width;
+            int yukseklik = kaynak.Height;
+            Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+
+            Bitmap srcBmp = kaynak.PixelFormat == PixelFormat.Format24bppRgb
+                ? kaynak
+                : kaynak.Clone(rect, PixelFormat.Format24bppRgb);
+
+            Bitmap dstBmp = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+
+            BitmapData srcData = srcBmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = dstBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
+            {
+                int srcStride = srcData.Stride;
+                int dstStride = dstData.Stride;
+                byte[] srcBuf = new byte[Math.Abs(srcStride) * yukseklik];
+                byte[] dstBuf = new byte[Math.Abs(dstStride) * yukseklik];
+
+                Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                for (int y = 0; y < yukseklik; y++)
+                {
+                    int sRow = y * srcStride;
+                    int dRow = y * dstStride;
+                    for (int x = 0; x < genislik; x++)
+                    {
+                        int sIdx = sRow + x * 3;
+                        int dIdx = dRow + x * 3;
+
+                        byte b = srcBuf[sIdx];
+                        byte g = srcBuf[sIdx + 1];
+                        byte r = srcBuf[sIdx + 2];
+
+                        double gri = (0.299 * r) + (0.587 * g) + (0.114 * b);
+                        byte ton = (byte)Math.Clamp(Math.Round(gri), 0, 255);
+
+                        dstBuf[dIdx] = ton;
+                        dstBuf[dIdx + 1] = ton;
+                        dstBuf[dIdx + 2] = ton;
+                    }
+                }
+
+                Marshal.Copy(dstBuf, 0, dstData.Scan0, dstBuf.Length);
+            }
+            finally
+            {
+                srcBmp.UnlockBits(srcData);
+                dstBmp.UnlockBits(dstData);
+                if (!ReferenceEquals(srcBmp, kaynak))
+                    srcBmp.Dispose();
+            }
+
+            return dstBmp;
+        }
+
+        private Bitmap TemelGoruntuyuHazirla()
+        {
+            if (yuklenenBitmap == null)
+                throw new InvalidOperationException("Yüklü görüntü yok.");
+
+            bool griModMu = cmbMod.SelectedIndex == 0;
+            if (griModMu)
+                return GriyeCevir24bpp(yuklenenBitmap);
+
+            return yuklenenBitmap.PixelFormat == PixelFormat.Format24bppRgb
+                ? (Bitmap)yuklenenBitmap.Clone()
+                : yuklenenBitmap.Clone(new Rectangle(0, 0, yuklenenBitmap.Width, yuklenenBitmap.Height), PixelFormat.Format24bppRgb);
+        }
+
         private void OnizlemeGoruntusunuGoster()
         {
-            if (yuklenenMat == null || yuklenenMat.Empty()) return;
+            if (yuklenenBitmap == null) return;
 
             bool griModMu = cmbMod.SelectedIndex == 0;
             PictureBox[] kutular = { picBit8, picBit7, picBit6, picBit5, picBit4, picBit3, picBit2, picBit1 };
@@ -315,20 +386,14 @@ namespace GoruntuIsleme
                 kutular[i].Image = null;
             }
 
-            using (Mat temelMat = new Mat())
-            {
-                if (griModMu)
-                    Cv2.CvtColor(yuklenenMat, temelMat, ColorConversionCodes.BGR2GRAY);
-                else
-                    yuklenenMat.CopyTo(temelMat);
-
-                picBit8.Image?.Dispose();
-                picBit8.Image = BitmapConverter.ToBitmap(temelMat);
-            }
+            Bitmap temel = TemelGoruntuyuHazirla();
+            Image? eski = picBit8.Image;
+            picBit8.Image = temel;
+            eski?.Dispose();
 
             string modMetni = griModMu ? "Gri-Ton (Grayscale)" : "Renkli (RGB)";
             rozetDurum.MetinGuncelle("256 Ton");
-            lblAnaliz.Text = $"Görsel yüklendi ({modMetni}, {yuklenenMat.Width}×{yuklenenMat.Height} px) • Diğer bit seviyeleri için 'Tüm Bitleri Oluştur' butonuna basın.";
+            lblAnaliz.Text = $"Görsel yüklendi ({modMetni}, {yuklenenBitmap.Width}×{yuklenenBitmap.Height} px) • Diğer bit seviyeleri için 'Tüm Bitleri Oluştur' butonuna basın.";
         }
 
         private void BtnResimSec_Click(object sender, EventArgs e)
@@ -336,23 +401,29 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Bit Derinliği Analizi İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            yuklenenMat?.Dispose();
-            yuklenenMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (yuklenenMat.Empty())
+            try
             {
-                MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                yuklenenMat = null;
-                return;
-            }
+                using Bitmap okunan = new Bitmap(dosyaYolu);
+                Bitmap kopya = okunan.PixelFormat == PixelFormat.Format24bppRgb
+                    ? (Bitmap)okunan.Clone()
+                    : okunan.Clone(new Rectangle(0, 0, okunan.Width, okunan.Height), PixelFormat.Format24bppRgb);
 
-            varsayilanGoruntuKullaniliyor = false;
-            OnizlemeGoruntusunuGoster();
+                Bitmap? eski = yuklenenBitmap;
+                yuklenenBitmap = kopya;
+                eski?.Dispose();
+
+                varsayilanGoruntuKullaniliyor = false;
+                OnizlemeGoruntusunuGoster();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Resim yüklenemedi!\n" + ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void BtnUygula_Click(object sender, EventArgs e)
         {
-            if (yuklenenMat == null || yuklenenMat.Empty())
+            if (yuklenenBitmap == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçiniz!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -363,27 +434,20 @@ namespace GoruntuIsleme
 
         private void TumBitleriOlustur()
         {
-            if (yuklenenMat == null || yuklenenMat.Empty()) return;
+            if (yuklenenBitmap == null) return;
 
             bool griModMu = cmbMod.SelectedIndex == 0;
             PictureBox[] kutular = { picBit8, picBit7, picBit6, picBit5, picBit4, picBit3, picBit2, picBit1 };
 
-            using (Mat temelMat = new Mat())
-            {
-                if (griModMu)
-                    Cv2.CvtColor(yuklenenMat, temelMat, ColorConversionCodes.BGR2GRAY);
-                else
-                    yuklenenMat.CopyTo(temelMat);
+            using Bitmap temel = TemelGoruntuyuHazirla();
 
-                for (int i = 0; i < 8; i++)
-                {
-                    int bitSayisi = 8 - i; // 8, 7, 6, 5, 4, 3, 2, 1
-                    using (Mat kuantizeMat = BitDerinligiUygula(temelMat, bitSayisi))
-                    {
-                        kutular[i].Image?.Dispose();
-                        kutular[i].Image = BitmapConverter.ToBitmap(kuantizeMat);
-                    }
-                }
+            for (int i = 0; i < 8; i++)
+            {
+                int bitSayisi = 8 - i; // 8, 7, 6, 5, 4, 3, 2, 1
+                Bitmap kuantize = BitDerinligiUygula(temel, bitSayisi);
+                Image? eski = kutular[i].Image;
+                kutular[i].Image = kuantize;
+                eski?.Dispose();
             }
 
             string modMetni = griModMu ? "Gri-Ton (Grayscale)" : "Renkli (RGB)";
@@ -391,35 +455,73 @@ namespace GoruntuIsleme
             lblAnaliz.Text = $"Mod: {modMetni} • m = 8 bit (G=256) seviyesinden m = 1 bit (G=2) seviyesine tüm kuantizasyon adımları oluşturuldu.";
         }
 
-        private Mat BitDerinligiUygula(Mat kaynak, int bitSayisi)
+        private static Bitmap BitDerinligiUygula(Bitmap kaynak, int bitSayisi)
         {
+            int genislik = kaynak.Width;
+            int yukseklik = kaynak.Height;
+            Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+
             if (bitSayisi >= 8)
-                return kaynak.Clone();
+            {
+                return kaynak.PixelFormat == PixelFormat.Format24bppRgb
+                    ? (Bitmap)kaynak.Clone()
+                    : kaynak.Clone(rect, PixelFormat.Format24bppRgb);
+            }
 
             int kaydirma = 8 - bitSayisi;
             int maxDeger = (1 << bitSayisi) - 1;
             double olcek = 255.0 / maxDeger;
 
-            // 0..255 arası lookup table (LUT) ile yüksek hızlı kuantizasyon
-            byte[] lutVeri = new byte[256];
+            byte[] lut = new byte[256];
             for (int v = 0; v < 256; v++)
             {
                 int seviye = v >> kaydirma;
-                lutVeri[v] = (byte)Math.Round(seviye * olcek);
+                lut[v] = (byte)Math.Clamp(Math.Round(seviye * olcek), 0, 255);
             }
 
-            Mat sonuc = new Mat();
-            using (Mat lutMat = Mat.FromPixelData(1, 256, MatType.CV_8UC1, lutVeri))
+            Bitmap dstBmp = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+            BitmapData srcData = kaynak.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = dstBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
             {
-                Cv2.LUT(kaynak, lutMat, sonuc);
+                int srcStride = srcData.Stride;
+                int dstStride = dstData.Stride;
+                byte[] srcBuf = new byte[Math.Abs(srcStride) * yukseklik];
+                byte[] dstBuf = new byte[Math.Abs(dstStride) * yukseklik];
+
+                Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                for (int y = 0; y < yukseklik; y++)
+                {
+                    int sRow = y * srcStride;
+                    int dRow = y * dstStride;
+                    for (int x = 0; x < genislik; x++)
+                    {
+                        int sIdx = sRow + x * 3;
+                        int dIdx = dRow + x * 3;
+
+                        dstBuf[dIdx] = lut[srcBuf[sIdx]];
+                        dstBuf[dIdx + 1] = lut[srcBuf[sIdx + 1]];
+                        dstBuf[dIdx + 2] = lut[srcBuf[sIdx + 2]];
+                    }
+                }
+
+                Marshal.Copy(dstBuf, 0, dstData.Scan0, dstBuf.Length);
             }
-            return sonuc;
+            finally
+            {
+                kaynak.UnlockBits(srcData);
+                dstBmp.UnlockBits(dstData);
+            }
+
+            return dstBmp;
         }
 
         private void BtnTemizle_Click(object sender, EventArgs e)
         {
-            yuklenenMat?.Dispose();
-            yuklenenMat = null;
+            yuklenenBitmap?.Dispose();
+            yuklenenBitmap = null;
             varsayilanGoruntuKullaniliyor = true;
 
             PictureBox[] kutular = { picBit8, picBit7, picBit6, picBit5, picBit4, picBit3, picBit2, picBit1 };
@@ -435,7 +537,8 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            yuklenenMat?.Dispose();
+            yuklenenBitmap?.Dispose();
+            yuklenenBitmap = null;
             base.OnFormClosed(e);
         }
     }
