@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -12,8 +12,10 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev3 : Form
     {
-        private Mat orijinalGri = null;
-        private Mat islenmisGri = null;
+        private byte[] orijinalGri = null;
+        private byte[] islenmisGri = null;
+        private int resimW;
+        private int resimH;
 
         private ModernHapRozet rozetOrijinal;
         private ModernHapRozet rozetYeni;
@@ -323,12 +325,11 @@ namespace GoruntuIsleme
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
                 using (Bitmap bmp = new Bitmap(stream))
-                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
                 {
-                    if (yuklenen.Empty())
+                    if (bmp.Width <= 0 || bmp.Height <= 0)
                         return;
 
-                    GoruntuyuHazirla(yuklenen);
+                    GoruntuyuHazirla(bmp);
                 }
             }
             catch
@@ -337,19 +338,78 @@ namespace GoruntuIsleme
             }
         }
 
-        private void GoruntuyuHazirla(Mat yuklenen)
+        private static Bitmap GriArraydenBitmap(byte[] gri, int w, int h)
         {
-            orijinalGri?.Dispose();
-            orijinalGri = new Mat();
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                for (int y = 0; y < h; y++)
+                {
+                    int dstRow = y * stride;
+                    int srcRow = y * w;
+                    for (int x = 0; x < w; x++)
+                    {
+                        byte v = gri[srcRow + x];
+                        int idx = dstRow + x * 3;
+                        buf[idx] = v;
+                        buf[idx + 1] = v;
+                        buf[idx + 2] = v;
+                    }
+                }
+                Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+            return bmp;
+        }
 
-            if (yuklenen.Channels() == 1)
-                yuklenen.CopyTo(orijinalGri);
-            else
-                Cv2.CvtColor(yuklenen, orijinalGri, ColorConversionCodes.BGR2GRAY);
+        private void GoruntuyuHazirla(Image yuklenen)
+        {
+            resimW = yuklenen.Width;
+            resimH = yuklenen.Height;
+            orijinalGri = new byte[resimW * resimH];
+
+            using (Bitmap bgr = new Bitmap(resimW, resimH, PixelFormat.Format24bppRgb))
+            {
+                using (Graphics g = Graphics.FromImage(bgr))
+                {
+                    g.DrawImage(yuklenen, 0, 0, resimW, resimH);
+                }
+
+                BitmapData data = bgr.LockBits(new Rectangle(0, 0, resimW, resimH), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                try
+                {
+                    int stride = Math.Abs(data.Stride);
+                    byte[] buf = new byte[stride * resimH];
+                    Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+                    for (int y = 0; y < resimH; y++)
+                    {
+                        int srcRow = y * stride;
+                        int dstRow = y * resimW;
+                        for (int x = 0; x < resimW; x++)
+                        {
+                            int idx = srcRow + x * 3;
+                            orijinalGri[dstRow + x] = (byte)Math.Clamp(
+                                Math.Round(0.299 * buf[idx + 2] + 0.587 * buf[idx + 1] + 0.114 * buf[idx]),
+                                0, 255);
+                        }
+                    }
+                }
+                finally
+                {
+                    bgr.UnlockBits(data);
+                }
+            }
 
             picOrijinal.Image?.Dispose();
-            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalGri);
-            rozetOrijinal.MetinGuncelle($"{orijinalGri.Width}×{orijinalGri.Height}");
+            picOrijinal.Image = GriArraydenBitmap(orijinalGri, resimW, resimH);
+            rozetOrijinal.MetinGuncelle($"{resimW}×{resimH}");
 
             HistogramCiz(orijinalGri, picHistOrijinal, Color.FromArgb(250, 204, 21));
 
@@ -363,15 +423,16 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Histogram Sıkıştırma İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            using (Mat yuklenen = Cv2.ImRead(dosyaYolu, ImreadModes.Color))
+            try
             {
-                if (yuklenen.Empty())
+                using (Image yuklenen = Image.FromFile(dosyaYolu))
                 {
-                    MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    GoruntuyuHazirla(yuklenen);
                 }
-
-                GoruntuyuHazirla(yuklenen);
+            }
+            catch
+            {
+                MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -396,52 +457,37 @@ namespace GoruntuIsleme
 
             int alt = surguAlt.Value;
             int ust = surguUst.Value;
+            int uzunluk = orijinalGri.Length;
+            islenmisGri = new byte[uzunluk];
 
-            islenmisGri?.Dispose();
-            islenmisGri = new Mat(orijinalGri.Size(), MatType.CV_8UC1);
-
-            int w = orijinalGri.Width;
-            int h = orijinalGri.Height;
-
-            for (int y = 0; y < h; y++)
+            for (int i = 0; i < uzunluk; i++)
             {
-                for (int x = 0; x < w; x++)
-                {
-                    byte eskiRenk = orijinalGri.At<byte>(y, x);
-                    int yeniRenk = alt + (int)(((float)eskiRenk / 255f) * (ust - alt));
-                    yeniRenk = Math.Clamp(yeniRenk, 0, 255);
-                    islenmisGri.Set<byte>(y, x, (byte)yeniRenk);
-                }
+                int yeniRenk = alt + (int)(((float)orijinalGri[i] / 255f) * (ust - alt));
+                islenmisGri[i] = (byte)Math.Clamp(yeniRenk, 0, 255);
             }
 
             picYeni.Image?.Dispose();
-            picYeni.Image = BitmapConverter.ToBitmap(islenmisGri);
+            picYeni.Image = GriArraydenBitmap(islenmisGri, resimW, resimH);
 
             HistogramCiz(islenmisGri, picHistYeni, Color.FromArgb(56, 189, 248));
 
             if (lblAnaliz != null)
             {
-                lblAnaliz.Text = $"Sıkıştırma Aralığı: [{alt} - {ust}] • Dinamik Aralık Genişliği: {ust - alt} ton • Boyut: {w}×{h} px";
+                lblAnaliz.Text = $"Sıkıştırma Aralığı: [{alt} - {ust}] • Dinamik Aralık Genişliği: {ust - alt} ton • Boyut: {resimW}×{resimH} px";
             }
         }
 
-        private void HistogramCiz(Mat griMat, PictureBox hedefBox, Color sutunRengi)
+        private void HistogramCiz(byte[] griVeri, PictureBox hedefBox, Color sutunRengi)
         {
-            if (griMat == null || hedefBox == null) return;
+            if (griVeri == null || hedefBox == null) return;
 
             int w = hedefBox.ClientSize.Width;
             int h = hedefBox.ClientSize.Height;
             if (w <= 5 || h <= 5) return;
 
             int[] pikselSayilari = new int[256];
-            for (int y = 0; y < griMat.Height; y++)
-            {
-                for (int x = 0; x < griMat.Width; x++)
-                {
-                    byte val = griMat.At<byte>(y, x);
-                    pikselSayilari[val]++;
-                }
-            }
+            for (int i = 0; i < griVeri.Length; i++)
+                pikselSayilari[griVeri[i]]++;
 
             int maksPiksel = 1;
             for (int i = 0; i < 256; i++)
@@ -487,21 +533,21 @@ namespace GoruntuIsleme
 
             float kutuW = picYeni.ClientSize.Width;
             float kutuH = picYeni.ClientSize.Height;
-            float resimW = islenmisGri.Width;
-            float resimH = islenmisGri.Height;
+            float rW = resimW;
+            float rH = resimH;
 
-            float olcek = Math.Min(kutuW / resimW, kutuH / resimH);
-            float cizilenW = resimW * olcek;
-            float cizilenH = resimH * olcek;
+            float olcek = Math.Min(kutuW / rW, kutuH / rH);
+            float cizilenW = rW * olcek;
+            float cizilenH = rH * olcek;
             float boslukX = (kutuW - cizilenW) / 2f;
             float boslukY = (kutuH - cizilenH) / 2f;
 
             int pikselX = (int)((e.X - boslukX) / olcek);
             int pikselY = (int)((e.Y - boslukY) / olcek);
 
-            if (pikselX >= 0 && pikselX < islenmisGri.Width && pikselY >= 0 && pikselY < islenmisGri.Height)
+            if (pikselX >= 0 && pikselX < resimW && pikselY >= 0 && pikselY < resimH)
             {
-                byte gri = islenmisGri.At<byte>(pikselY, pikselX);
+                byte gri = islenmisGri[pikselY * resimW + pikselX];
                 txtPikselBilgi.Text = $"X:{pikselX}, Y:{pikselY} | Gri: {gri}\r\nR:{gri}  G:{gri}  B:{gri}";
                 lblAnaliz.Text = $"Seçilen Piksel: (X={pikselX}, Y={pikselY}) • Yoğunluk: {gri} (R={gri}, G={gri}, B={gri}) • Aralık: [{surguAlt.Value} - {surguUst.Value}]";
             }
@@ -509,8 +555,6 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalGri?.Dispose();
-            islenmisGri?.Dispose();
             base.OnFormClosed(e);
         }
     }

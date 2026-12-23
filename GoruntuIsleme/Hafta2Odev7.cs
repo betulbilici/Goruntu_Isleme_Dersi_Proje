@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -12,7 +12,7 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev7 : Form
     {
-        private Mat orijinalMat = null;
+        private Bitmap orijinalBmp = null;
         private int[] histR = new int[256];
         private int[] histG = new int[256];
         private int[] histB = new int[256];
@@ -322,18 +322,13 @@ namespace GoruntuIsleme
                     return;
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                using (Bitmap yuklenen = new Bitmap(stream))
                 {
-                    if (yuklenen.Empty())
+                    if (yuklenen.Width <= 0 || yuklenen.Height <= 0)
                         return;
 
-                    orijinalMat?.Dispose();
-                    orijinalMat = new Mat();
-                    if (yuklenen.Channels() == 1)
-                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        yuklenen.CopyTo(orijinalMat);
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(yuklenen);
 
                     GoruntuyuEkranaYerlestir();
                 }
@@ -344,12 +339,22 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap Format24RgbKopya(Image kaynak)
+        {
+            Bitmap kopya = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(kopya))
+            {
+                g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
+            }
+            return kopya;
+        }
+
         private void GoruntuyuEkranaYerlestir()
         {
             histogramlarHazir = false;
             picResim.Image?.Dispose();
-            picResim.Image = BitmapConverter.ToBitmap(orijinalMat);
-            rozetResim.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
+            picResim.Image = (Bitmap)orijinalBmp.Clone();
+            rozetResim.MetinGuncelle($"{orijinalBmp.Width}×{orijinalBmp.Height}");
 
             picHistR.Image?.Dispose(); picHistR.Image = null;
             picHistG.Image?.Dispose(); picHistG.Image = null;
@@ -360,7 +365,7 @@ namespace GoruntuIsleme
             rozetHistB.MetinGuncelle("B Kanalı");
 
             txtYorum.Text = "Resim yüklendi. Kanalların histogramlarını çizdirmek için '2. Kanalları Analiz Et' butonuna tıklayınız.";
-            lblAnaliz.Text = $"Görsel yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Histogram çizimi bekleniyor.";
+            lblAnaliz.Text = $"Görsel yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Histogram çizimi bekleniyor.";
         }
 
         // 1. AŞAMA: Sadece Resim Seçer ve Ekranı Temizler
@@ -369,10 +374,15 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Histogram Analizi İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
+            {
+                using (Image yuklenen = Image.FromFile(dosyaYolu))
+                {
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(yuklenen);
+                }
+            }
+            catch
             {
                 MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -384,7 +394,7 @@ namespace GoruntuIsleme
         // 2. AŞAMA: Butona Basılınca Histogramları Hesaplar ve Çizer
         private void btnAnalizEt_Click(object sender, EventArgs e)
         {
-            if (orijinalMat == null)
+            if (orijinalBmp == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçin!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -399,7 +409,7 @@ namespace GoruntuIsleme
         // 3. AŞAMA: Akademik Raporu Metin Kutusuna Doldurur
         private void btnYorumYap_Click(object sender, EventArgs e)
         {
-            if (orijinalMat == null)
+            if (orijinalBmp == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçin!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -413,28 +423,47 @@ namespace GoruntuIsleme
 
         private void HistogramlariHesaplaVeCiz()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
 
             Array.Clear(histR, 0, 256);
             Array.Clear(histG, 0, 256);
             Array.Clear(histB, 0, 256);
 
             long toplamR = 0, toplamG = 0, toplamB = 0;
-            long pikselSayisi = orijinalMat.Width * orijinalMat.Height;
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            long pikselSayisi = (long)w * h;
 
-            for (int y = 0; y < orijinalMat.Height; y++)
+            BitmapData data = orijinalBmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
             {
-                for (int x = 0; x < orijinalMat.Width; x++)
-                {
-                    Vec3b c = orijinalMat.At<Vec3b>(y, x);
-                    histB[c.Item0]++;
-                    histG[c.Item1]++;
-                    histR[c.Item2]++;
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
 
-                    toplamB += c.Item0;
-                    toplamG += c.Item1;
-                    toplamR += c.Item2;
+                for (int y = 0; y < h; y++)
+                {
+                    int satir = y * stride;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int idx = satir + x * 3;
+                        byte b = buf[idx];
+                        byte g = buf[idx + 1];
+                        byte r = buf[idx + 2];
+
+                        histB[b]++;
+                        histG[g]++;
+                        histR[r]++;
+
+                        toplamB += b;
+                        toplamG += g;
+                        toplamR += r;
+                    }
                 }
+            }
+            finally
+            {
+                orijinalBmp.UnlockBits(data);
             }
 
             histogramlarHazir = true;
@@ -492,10 +521,10 @@ namespace GoruntuIsleme
 
         private void AkademikRaporOlustur()
         {
-            if (orijinalMat == null || txtYorum == null) return;
+            if (orijinalBmp == null || txtYorum == null) return;
 
             long toplamR = 0, toplamG = 0, toplamB = 0;
-            long pikselSayisi = orijinalMat.Width * orijinalMat.Height;
+            long pikselSayisi = (long)orijinalBmp.Width * orijinalBmp.Height;
 
             for (int i = 0; i < 256; i++)
             {
@@ -534,7 +563,7 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
+            orijinalBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }

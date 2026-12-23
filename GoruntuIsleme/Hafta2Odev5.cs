@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -12,7 +12,7 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev5 : Form
     {
-        private Mat orijinalMat = null;
+        private Bitmap orijinalBmp = null;
         private int[] histR = new int[256];
         private int[] histG = new int[256];
         private int[] histB = new int[256];
@@ -32,7 +32,7 @@ namespace GoruntuIsleme
             VarsayilanGoruntuyuYukle();
             this.Shown += (s, e) =>
             {
-                if (orijinalMat != null)
+                if (orijinalBmp != null)
                     HistogramlariHesaplaVeCiz();
             };
         }
@@ -203,7 +203,7 @@ namespace GoruntuIsleme
                 };
                 histKutulari[i].Resize += (s, e) =>
                 {
-                    if (orijinalMat != null)
+                    if (orijinalBmp != null)
                         KanalHistograminiYenile(kanalIdx);
                 };
             }
@@ -277,7 +277,7 @@ namespace GoruntuIsleme
             tMin.Text = "0";
             tMin.TextChanged += (s, e) =>
             {
-                if (orijinalMat != null) KanalHistograminiYenile(kanalIdx);
+                if (orijinalBmp != null) KanalHistograminiYenile(kanalIdx);
             };
             pnl.Controls.Add(tMin);
 
@@ -290,7 +290,7 @@ namespace GoruntuIsleme
             tMax.Text = "255";
             tMax.TextChanged += (s, e) =>
             {
-                if (orijinalMat != null) KanalHistograminiYenile(kanalIdx);
+                if (orijinalBmp != null) KanalHistograminiYenile(kanalIdx);
             };
             pnl.Controls.Add(tMax);
         }
@@ -370,18 +370,13 @@ namespace GoruntuIsleme
                     return;
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                using (Bitmap okunan = new Bitmap(stream))
                 {
-                    if (okunan.Empty())
+                    if (okunan.Width <= 0 || okunan.Height <= 0)
                         return;
 
-                    orijinalMat?.Dispose();
-                    orijinalMat = new Mat();
-                    if (okunan.Channels() == 1)
-                        Cv2.CvtColor(okunan, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        okunan.CopyTo(orijinalMat);
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(okunan);
 
                     GoruntuyuHazirlaVeCiz();
                 }
@@ -392,15 +387,25 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap Format24RgbKopya(Image kaynak)
+        {
+            Bitmap kopya = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(kopya))
+            {
+                g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
+            }
+            return kopya;
+        }
+
         private void GoruntuyuHazirlaVeCiz()
         {
             picOrijinal.Image?.Dispose();
-            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
-            rozetOrijinal.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
+            picOrijinal.Image = (Bitmap)orijinalBmp.Clone();
+            rozetOrijinal.MetinGuncelle($"{orijinalBmp.Width}×{orijinalBmp.Height}");
 
             this.PerformLayout();
             HistogramlariHesaplaVeCiz();
-            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Histogramlar üzerinden Sol/Sağ tıkla sınırları belirleyin.";
+            lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Histogramlar üzerinden Sol/Sağ tıkla sınırları belirleyin.";
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -408,10 +413,15 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("RGB Kontrast Karşılaştırması İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
+            {
+                using (Image okunan = Image.FromFile(dosyaYolu))
+                {
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(okunan);
+                }
+            }
+            catch
             {
                 MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -423,7 +433,7 @@ namespace GoruntuIsleme
         private void HistMouseDown(MouseEventArgs e, TextBox txtMin, TextBox txtMax, int kanalIdx)
         {
             PictureBox pBox = (kanalIdx == 0) ? picHistR : (kanalIdx == 1 ? picHistG : picHistB);
-            if (orijinalMat == null || pBox.ClientSize.Width <= 1) return;
+            if (orijinalBmp == null || pBox.ClientSize.Width <= 1) return;
 
             int val = Math.Clamp((int)((float)e.X / (pBox.ClientSize.Width - 1) * 255f), 0, 255);
 
@@ -456,21 +466,36 @@ namespace GoruntuIsleme
 
         private void HistogramlariHesaplaVeCiz()
         {
-            if (orijinalMat == null || orijinalMat.Empty()) return;
+            if (orijinalBmp == null) return;
 
             Array.Clear(histR, 0, 256);
             Array.Clear(histG, 0, 256);
             Array.Clear(histB, 0, 256);
 
-            for (int y = 0; y < orijinalMat.Height; y++)
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            BitmapData data = orijinalBmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
             {
-                for (int x = 0; x < orijinalMat.Width; x++)
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+                for (int y = 0; y < h; y++)
                 {
-                    Vec3b c = orijinalMat.At<Vec3b>(y, x);
-                    histB[c.Item0]++;
-                    histG[c.Item1]++;
-                    histR[c.Item2]++;
+                    int satir = y * stride;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int idx = satir + x * 3;
+                        histB[buf[idx]]++;
+                        histG[buf[idx + 1]]++;
+                        histR[buf[idx + 2]]++;
+                    }
                 }
+            }
+            finally
+            {
+                orijinalBmp.UnlockBits(data);
             }
 
             KanalHistograminiYenile(0);
@@ -505,7 +530,7 @@ namespace GoruntuIsleme
                     }
                 }
 
-                if (orijinalMat != null)
+                if (orijinalBmp != null)
                 {
                     using (Pen p = new Pen(renk, 1.5f))
                     {
@@ -536,7 +561,7 @@ namespace GoruntuIsleme
 
         private void btnKontrastUygula_Click(object sender, EventArgs e)
         {
-            if (orijinalMat == null)
+            if (orijinalBmp == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçiniz!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -552,52 +577,66 @@ namespace GoruntuIsleme
                 return;
             }
 
-            // YÖNTEM A: 6 Sınır Değeriyle Bağımsız Kanal Germe
-            using (Mat sonuc1 = new Mat(orijinalMat.Size(), MatType.CV_8UC3))
-            {
-                for (int y = 0; y < orijinalMat.Height; y++)
-                {
-                    for (int x = 0; x < orijinalMat.Width; x++)
-                    {
-                        Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
-
-                        byte b = GermeUygula(bgr.Item0, bMin, bMax);
-                        byte g = GermeUygula(bgr.Item1, gMin, gMax);
-                        byte r = GermeUygula(bgr.Item2, rMin, rMax);
-
-                        sonuc1.Set(y, x, new Vec3b(b, g, r));
-                    }
-                }
-                picSonuc1.Image?.Dispose();
-                picSonuc1.Image = BitmapConverter.ToBitmap(sonuc1);
-            }
-
-            // YÖNTEM B: Ders Notu Formülü F = (259 * (C + 255)) / (255 * (259 - C))
             double C_KontrastSeviyesi = 50;
             if (txtC != null) double.TryParse(txtC.Text, out C_KontrastSeviyesi);
             C_KontrastSeviyesi = Math.Clamp(C_KontrastSeviyesi, -255, 255);
-
             double F_KontrastFaktoru = (259.0 * (C_KontrastSeviyesi + 255.0)) / (255.0 * (259.0 - C_KontrastSeviyesi));
 
-            using (Mat sonuc2 = new Mat(orijinalMat.Size(), MatType.CV_8UC3))
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            Bitmap sonuc1 = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            Bitmap sonuc2 = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+
+            BitmapData srcData = orijinalBmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dst1Data = sonuc1.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            BitmapData dst2Data = sonuc2.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
             {
-                for (int y = 0; y < orijinalMat.Height; y++)
+                int stride = Math.Abs(srcData.Stride);
+                int byteSayisi = stride * h;
+                byte[] src = new byte[byteSayisi];
+                byte[] dst1 = new byte[byteSayisi];
+                byte[] dst2 = new byte[byteSayisi];
+                Marshal.Copy(srcData.Scan0, src, 0, byteSayisi);
+
+                for (int y = 0; y < h; y++)
                 {
-                    for (int x = 0; x < orijinalMat.Width; x++)
+                    int satir = y * stride;
+                    for (int x = 0; x < w; x++)
                     {
-                        Vec3b okunanRenk = orijinalMat.At<Vec3b>(y, x);
+                        int idx = satir + x * 3;
+                        byte b0 = src[idx];
+                        byte g0 = src[idx + 1];
+                        byte r0 = src[idx + 2];
 
-                        int B = Math.Clamp((int)((F_KontrastFaktoru * (okunanRenk.Item0 - 128)) + 128), 0, 255);
-                        int G = Math.Clamp((int)((F_KontrastFaktoru * (okunanRenk.Item1 - 128)) + 128), 0, 255);
-                        int R = Math.Clamp((int)((F_KontrastFaktoru * (okunanRenk.Item2 - 128)) + 128), 0, 255);
+                        // YÖNTEM A: 6 Sınır Değeriyle Bağımsız Kanal Germe
+                        dst1[idx] = GermeUygula(b0, bMin, bMax);
+                        dst1[idx + 1] = GermeUygula(g0, gMin, gMax);
+                        dst1[idx + 2] = GermeUygula(r0, rMin, rMax);
 
-                        sonuc2.Set(y, x, new Vec3b((byte)B, (byte)G, (byte)R));
+                        // YÖNTEM B: Ders Notu Formülü F = (259 * (C + 255)) / (255 * (259 - C))
+                        dst2[idx] = (byte)Math.Clamp((int)((F_KontrastFaktoru * (b0 - 128)) + 128), 0, 255);
+                        dst2[idx + 1] = (byte)Math.Clamp((int)((F_KontrastFaktoru * (g0 - 128)) + 128), 0, 255);
+                        dst2[idx + 2] = (byte)Math.Clamp((int)((F_KontrastFaktoru * (r0 - 128)) + 128), 0, 255);
                     }
                 }
 
-                picSonuc2.Image?.Dispose();
-                picSonuc2.Image = BitmapConverter.ToBitmap(sonuc2);
+                Marshal.Copy(dst1, 0, dst1Data.Scan0, byteSayisi);
+                Marshal.Copy(dst2, 0, dst2Data.Scan0, byteSayisi);
             }
+            finally
+            {
+                orijinalBmp.UnlockBits(srcData);
+                sonuc1.UnlockBits(dst1Data);
+                sonuc2.UnlockBits(dst2Data);
+            }
+
+            picSonuc1.Image?.Dispose();
+            picSonuc1.Image = sonuc1;
+            picSonuc2.Image?.Dispose();
+            picSonuc2.Image = sonuc2;
 
             rozetSonuc1.MetinGuncelle("R/G/B Gerildi");
             rozetSonuc2.MetinGuncelle($"C={C_KontrastSeviyesi:0}, F={F_KontrastFaktoru:0.00}");
@@ -623,7 +662,7 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
+            orijinalBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }

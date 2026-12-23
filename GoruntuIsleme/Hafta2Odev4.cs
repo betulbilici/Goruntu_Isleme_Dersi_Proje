@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -12,7 +12,9 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev4 : Form
     {
-        private Mat griMat = null;
+        private byte[] griVeri = null;
+        private int resimW;
+        private int resimH;
         private int[] histogramVerisi = new int[256];
         private int x1 = 0;
         private int x2 = 255;
@@ -188,10 +190,15 @@ namespace GoruntuIsleme
             btnOtoMinMax.Location = new Point(18, 286);
             btnOtoMinMax.Click += (s, e) =>
             {
-                if (griMat == null) return;
-                Cv2.MinMaxLoc(griMat, out double minVal, out double maxVal);
-                x1 = (int)minVal;
-                x2 = (int)maxVal;
+                if (griVeri == null || griVeri.Length == 0) return;
+                byte minVal = 255, maxVal = 0;
+                for (int i = 0; i < griVeri.Length; i++)
+                {
+                    if (griVeri[i] < minVal) minVal = griVeri[i];
+                    if (griVeri[i] > maxVal) maxVal = griVeri[i];
+                }
+                x1 = minVal;
+                x2 = maxVal;
                 txtX1.Text = x1.ToString();
                 txtX2.Text = x2.ToString();
                 HistogramCiz();
@@ -351,12 +358,11 @@ namespace GoruntuIsleme
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
                 using (Bitmap bmp = new Bitmap(stream))
-                using (Mat temp = BitmapConverter.ToMat(bmp))
                 {
-                    if (temp.Empty())
+                    if (bmp.Width <= 0 || bmp.Height <= 0)
                         return;
 
-                    GoruntuyuHazirla(temp);
+                    GoruntuyuHazirla(bmp);
                 }
             }
             catch
@@ -365,23 +371,82 @@ namespace GoruntuIsleme
             }
         }
 
-        private void GoruntuyuHazirla(Mat temp)
+        private static Bitmap GriArraydenBitmap(byte[] gri, int w, int h)
         {
-            griMat?.Dispose();
-            griMat = new Mat();
+            Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            BitmapData data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            try
+            {
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                for (int y = 0; y < h; y++)
+                {
+                    int dstRow = y * stride;
+                    int srcRow = y * w;
+                    for (int x = 0; x < w; x++)
+                    {
+                        byte v = gri[srcRow + x];
+                        int idx = dstRow + x * 3;
+                        buf[idx] = v;
+                        buf[idx + 1] = v;
+                        buf[idx + 2] = v;
+                    }
+                }
+                Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+            }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+            return bmp;
+        }
 
-            if (temp.Channels() == 1)
-                temp.CopyTo(griMat);
-            else
-                Cv2.CvtColor(temp, griMat, ColorConversionCodes.BGR2GRAY);
+        private void GoruntuyuHazirla(Image temp)
+        {
+            resimW = temp.Width;
+            resimH = temp.Height;
+            griVeri = new byte[resimW * resimH];
+
+            using (Bitmap bgr = new Bitmap(resimW, resimH, PixelFormat.Format24bppRgb))
+            {
+                using (Graphics g = Graphics.FromImage(bgr))
+                {
+                    g.DrawImage(temp, 0, 0, resimW, resimH);
+                }
+
+                BitmapData data = bgr.LockBits(new Rectangle(0, 0, resimW, resimH), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                try
+                {
+                    int stride = Math.Abs(data.Stride);
+                    byte[] buf = new byte[stride * resimH];
+                    Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+                    for (int y = 0; y < resimH; y++)
+                    {
+                        int srcRow = y * stride;
+                        int dstRow = y * resimW;
+                        for (int x = 0; x < resimW; x++)
+                        {
+                            int idx = srcRow + x * 3;
+                            griVeri[dstRow + x] = (byte)Math.Clamp(
+                                Math.Round(0.299 * buf[idx + 2] + 0.587 * buf[idx + 1] + 0.114 * buf[idx]),
+                                0, 255);
+                        }
+                    }
+                }
+                finally
+                {
+                    bgr.UnlockBits(data);
+                }
+            }
 
             picGiris.Image?.Dispose();
-            picGiris.Image = BitmapConverter.ToBitmap(griMat);
-            rozetGiris.MetinGuncelle($"{griMat.Width}×{griMat.Height}");
+            picGiris.Image = GriArraydenBitmap(griVeri, resimW, resimH);
+            rozetGiris.MetinGuncelle($"{resimW}×{resimH}");
 
             HistogramHesapla();
             HistogramCiz();
-            lblAnaliz.Text = $"Resim yüklendi ({griMat.Width}×{griMat.Height} px) • Histogram üzerinde Sol Tık (X1) ve Sağ Tık (X2) yaparak sınırları seçiniz.";
+            lblAnaliz.Text = $"Resim yüklendi ({resimW}×{resimH} px) • Histogram üzerinde Sol Tık (X1) ve Sağ Tık (X2) yaparak sınırları seçiniz.";
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -389,21 +454,22 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Kontrast Germe İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            using (Mat temp = Cv2.ImRead(dosyaYolu, ImreadModes.Color))
+            try
             {
-                if (temp.Empty())
+                using (Image temp = Image.FromFile(dosyaYolu))
                 {
-                    MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
+                    GoruntuyuHazirla(temp);
                 }
-
-                GoruntuyuHazirla(temp);
+            }
+            catch
+            {
+                MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
         private void PicHistogram_MouseDown(object sender, MouseEventArgs e)
         {
-            if (griMat == null || picHistogram.ClientSize.Width <= 1) return;
+            if (griVeri == null || picHistogram.ClientSize.Width <= 1) return;
 
             int tiklananRenk = Math.Clamp((int)((float)e.X / (picHistogram.ClientSize.Width - 1) * 255f), 0, 255);
 
@@ -424,22 +490,16 @@ namespace GoruntuIsleme
 
         private void HistogramHesapla()
         {
-            if (griMat == null) return;
+            if (griVeri == null) return;
             Array.Clear(histogramVerisi, 0, histogramVerisi.Length);
 
-            for (int y = 0; y < griMat.Height; y++)
-            {
-                for (int x = 0; x < griMat.Width; x++)
-                {
-                    byte val = griMat.At<byte>(y, x);
-                    histogramVerisi[val]++;
-                }
-            }
+            for (int i = 0; i < griVeri.Length; i++)
+                histogramVerisi[griVeri[i]]++;
         }
 
         private void HistogramCiz()
         {
-            if (picHistogram == null || griMat == null) return;
+            if (picHistogram == null || griVeri == null) return;
 
             int w = picHistogram.ClientSize.Width;
             int h = picHistogram.ClientSize.Height;
@@ -489,7 +549,7 @@ namespace GoruntuIsleme
 
         private void btnKontrast_Click(object sender, EventArgs e)
         {
-            if (griMat == null)
+            if (griVeri == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçiniz!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -504,33 +564,23 @@ namespace GoruntuIsleme
                 return;
             }
 
-            using (Mat sonucMat = new Mat(griMat.Size(), MatType.CV_8UC1))
+            byte[] sonuc = new byte[griVeri.Length];
+            for (int i = 0; i < griVeri.Length; i++)
             {
-                int genislik = griMat.Width;
-                int yukseklik = griMat.Height;
+                byte piksel = griVeri[i];
+                int yeniRenk;
+                if (piksel <= x1)
+                    yeniRenk = 0;
+                else if (piksel >= x2)
+                    yeniRenk = 255;
+                else
+                    yeniRenk = (int)(((float)(piksel - x1) / (x2 - x1)) * 255);
 
-                for (int y = 0; y < yukseklik; y++)
-                {
-                    for (int x = 0; x < genislik; x++)
-                    {
-                        byte piksel = griMat.At<byte>(y, x);
-
-                        int yeniRenk;
-                        if (piksel <= x1)
-                            yeniRenk = 0;
-                        else if (piksel >= x2)
-                            yeniRenk = 255;
-                        else
-                            yeniRenk = (int)(((float)(piksel - x1) / (x2 - x1)) * 255);
-
-                        yeniRenk = Math.Clamp(yeniRenk, 0, 255);
-                        sonucMat.Set<byte>(y, x, (byte)yeniRenk);
-                    }
-                }
-
-                picCikis.Image?.Dispose();
-                picCikis.Image = BitmapConverter.ToBitmap(sonucMat);
+                sonuc[i] = (byte)Math.Clamp(yeniRenk, 0, 255);
             }
+
+            picCikis.Image?.Dispose();
+            picCikis.Image = GriArraydenBitmap(sonuc, resimW, resimH);
 
             rozetCikis.MetinGuncelle("Gerildi");
             rozetAralik.MetinGuncelle($"[{x1} - {x2}]");
@@ -539,7 +589,6 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            griMat?.Dispose();
             base.OnFormClosed(e);
         }
     }

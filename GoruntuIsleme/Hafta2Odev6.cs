@@ -1,12 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -14,7 +14,7 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev6 : Form
     {
-        private Mat orijinalMat = null;
+        private Bitmap orijinalBmp = null;
         private List<Point> poligonNoktalari = new List<Point>();
         private bool poligonKapandi = false;
         private int[] roiHistogram = new int[256];
@@ -369,21 +369,16 @@ namespace GoruntuIsleme
                     return;
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                using (Bitmap yuklenen = new Bitmap(stream))
                 {
-                    if (yuklenen.Empty())
+                    if (yuklenen.Width <= 0 || yuklenen.Height <= 0)
                         return;
 
-                    orijinalMat?.Dispose();
-                    orijinalMat = new Mat();
-                    if (yuklenen.Channels() == 1)
-                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        yuklenen.CopyTo(orijinalMat);
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(yuklenen);
 
                     btnTemizle_Click(null, null);
-                    lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Sol tıkla poligon noktalarını işaretleyin.";
+                    lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Sol tıkla poligon noktalarını işaretleyin.";
                 }
             }
             catch
@@ -392,22 +387,37 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap Format24RgbKopya(Image kaynak)
+        {
+            Bitmap kopya = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(kopya))
+            {
+                g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
+            }
+            return kopya;
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Bölgesel İşlem (ROI) İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
+            {
+                using (Image yuklenen = Image.FromFile(dosyaYolu))
+                {
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(yuklenen);
+                }
+            }
+            catch
             {
                 MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             btnTemizle_Click(null, null);
-            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px) • Sol tıkla poligon noktalarını işaretleyin.";
+            lblAnaliz.Text = $"Resim yüklendi ({orijinalBmp.Width}×{orijinalBmp.Height} px) • Sol tıkla poligon noktalarını işaretleyin.";
         }
 
         // Zoom modundaki kenar boşluklarını hesaba katarak gerçek resim koordinatını hesaplar
@@ -415,13 +425,13 @@ namespace GoruntuIsleme
         {
             gercekX = 0;
             gercekY = 0;
-            if (orijinalMat == null || picResim.ClientSize.Width <= 0 || picResim.ClientSize.Height <= 0)
+            if (orijinalBmp == null || picResim.ClientSize.Width <= 0 || picResim.ClientSize.Height <= 0)
                 return false;
 
             float kutuW = picResim.ClientSize.Width;
             float kutuH = picResim.ClientSize.Height;
-            float resimW = orijinalMat.Width;
-            float resimH = orijinalMat.Height;
+            float resimW = orijinalBmp.Width;
+            float resimH = orijinalBmp.Height;
 
             float olcek = Math.Min(kutuW / resimW, kutuH / resimH);
             float cizilenW = resimW * olcek;
@@ -432,12 +442,12 @@ namespace GoruntuIsleme
             gercekX = (int)((mouseX - boslukX) / olcek);
             gercekY = (int)((mouseY - boslukY) / olcek);
 
-            return gercekX >= 0 && gercekX < orijinalMat.Width && gercekY >= 0 && gercekY < orijinalMat.Height;
+            return gercekX >= 0 && gercekX < orijinalBmp.Width && gercekY >= 0 && gercekY < orijinalBmp.Height;
         }
 
         private void PicResim_MouseDown(object sender, MouseEventArgs e)
         {
-            if (orijinalMat == null || poligonKapandi) return;
+            if (orijinalBmp == null || poligonKapandi) return;
 
             if (e.Button == MouseButtons.Left)
             {
@@ -514,10 +524,10 @@ namespace GoruntuIsleme
             if (surguG != null) { surguG.Value = 0; lblValG.Text = "0"; }
             if (surguB != null) { surguB.Value = 0; lblValB.Text = "0"; }
 
-            if (orijinalMat != null)
+            if (orijinalBmp != null)
             {
                 picResim.Image?.Dispose();
-                picResim.Image = BitmapConverter.ToBitmap(orijinalMat);
+                picResim.Image = (Bitmap)orijinalBmp.Clone();
             }
 
             picHistogram.Image?.Dispose();
@@ -557,52 +567,61 @@ namespace GoruntuIsleme
 
         private void IslemleriUygula()
         {
-            if (orijinalMat == null || !poligonKapandi || poligonNoktalari.Count < 3) return;
+            if (orijinalBmp == null || !poligonKapandi || poligonNoktalari.Count < 3) return;
 
-            using (Mat islenmisMat = orijinalMat.Clone())
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            Bitmap bmp = (Bitmap)orijinalBmp.Clone();
+            Array.Clear(roiHistogram, 0, 256);
+
+            int pVal = surguParlaklik.Value;
+            double cVal = surguKontrast.Value;
+            int rVal = surguR.Value;
+            int gVal = surguG.Value;
+            int bVal = surguB.Value;
+
+            double fKontrast = 1.0;
+            if (cVal != 0)
             {
-                Array.Clear(roiHistogram, 0, 256);
+                fKontrast = (259.0 * (cVal + 255.0)) / (255.0 * (259.0 - cVal));
+            }
 
-                int pVal = surguParlaklik.Value;
-                double cVal = surguKontrast.Value;
-                int rVal = surguR.Value;
-                int gVal = surguG.Value;
-                int bVal = surguB.Value;
+            int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
+            foreach (var pt in poligonNoktalari)
+            {
+                if (pt.X < minX) minX = pt.X;
+                if (pt.X > maxX) maxX = pt.X;
+                if (pt.Y < minY) minY = pt.Y;
+                if (pt.Y > maxY) maxY = pt.Y;
+            }
 
-                double fKontrast = 1.0;
-                if (cVal != 0)
-                {
-                    fKontrast = (259.0 * (cVal + 255.0)) / (255.0 * (259.0 - cVal));
-                }
+            minX = Math.Max(0, minX);
+            maxX = Math.Min(w - 1, maxX);
+            minY = Math.Max(0, minY);
+            maxY = Math.Min(h - 1, maxY);
 
-                int minX = int.MaxValue, maxX = int.MinValue, minY = int.MaxValue, maxY = int.MinValue;
-                foreach (var pt in poligonNoktalari)
-                {
-                    if (pt.X < minX) minX = pt.X;
-                    if (pt.X > maxX) maxX = pt.X;
-                    if (pt.Y < minY) minY = pt.Y;
-                    if (pt.Y > maxY) maxY = pt.Y;
-                }
-
-                minX = Math.Max(0, minX);
-                maxX = Math.Min(orijinalMat.Width - 1, maxX);
-                minY = Math.Max(0, minY);
-                maxY = Math.Min(orijinalMat.Height - 1, maxY);
-
-                int seciliPikselSayisi = 0;
+            int seciliPikselSayisi = 0;
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            BitmapData data = bmp.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
+            try
+            {
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
 
                 for (int y = minY; y <= maxY; y++)
                 {
+                    int satir = y * stride;
                     for (int x = minX; x <= maxX; x++)
                     {
                         if (NoktaPoligonunIcindeMi(x, y, poligonNoktalari))
                         {
                             seciliPikselSayisi++;
-                            Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
+                            int idx = satir + x * 3;
 
-                            double b = bgr.Item0 + pVal + bVal;
-                            double g = bgr.Item1 + pVal + gVal;
-                            double r = bgr.Item2 + pVal + rVal;
+                            double b = buf[idx] + pVal + bVal;
+                            double g = buf[idx + 1] + pVal + gVal;
+                            double r = buf[idx + 2] + pVal + rVal;
 
                             if (cVal != 0)
                             {
@@ -622,7 +641,9 @@ namespace GoruntuIsleme
                             g = Math.Clamp(g, 0, 255);
                             r = Math.Clamp(r, 0, 255);
 
-                            islenmisMat.Set(y, x, new Vec3b((byte)b, (byte)g, (byte)r));
+                            buf[idx] = (byte)b;
+                            buf[idx + 1] = (byte)g;
+                            buf[idx + 2] = (byte)r;
 
                             int griDeger = Math.Clamp((int)(r * 0.299 + g * 0.587 + b * 0.114), 0, 255);
                             roiHistogram[griDeger]++;
@@ -630,33 +651,38 @@ namespace GoruntuIsleme
                     }
                 }
 
-                Bitmap bmp = BitmapConverter.ToBitmap(islenmisMat);
-                using (Graphics gr = Graphics.FromImage(bmp))
-                using (Pen kesikliKalem = new Pen(Color.Yellow, 2))
-                {
-                    kesikliKalem.DashStyle = DashStyle.Dash;
-                    gr.DrawPolygon(kesikliKalem, poligonNoktalari.ToArray());
-                }
-
-                picResim.Image?.Dispose();
-                picResim.Image = bmp;
-
-                string histEtiket = roiHistKontrastAktif
-                    ? $"{seciliPikselSayisi:N0} px • [{roiHistMin}-{roiHistMax}]"
-                    : $"{seciliPikselSayisi:N0} px";
-                rozetHist.MetinGuncelle(histEtiket);
-                lblAnaliz.Text = $"ROI Aktif ({poligonNoktalari.Count} köşe, {seciliPikselSayisi:N0} piksel) • P:{pVal}, C:{cVal:0}, R:{rVal}, G:{gVal}, B:{bVal}" +
-                    (roiHistKontrastAktif ? $" • Hist Germe:[{roiHistMin}-{roiHistMax}]" : "");
+                Marshal.Copy(buf, 0, data.Scan0, buf.Length);
             }
+            finally
+            {
+                bmp.UnlockBits(data);
+            }
+
+            using (Graphics gr = Graphics.FromImage(bmp))
+            using (Pen kesikliKalem = new Pen(Color.Yellow, 2))
+            {
+                kesikliKalem.DashStyle = DashStyle.Dash;
+                gr.DrawPolygon(kesikliKalem, poligonNoktalari.ToArray());
+            }
+
+            picResim.Image?.Dispose();
+            picResim.Image = bmp;
+
+            string histEtiket = roiHistKontrastAktif
+                ? $"{seciliPikselSayisi:N0} px • [{roiHistMin}-{roiHistMax}]"
+                : $"{seciliPikselSayisi:N0} px";
+            rozetHist.MetinGuncelle(histEtiket);
+            lblAnaliz.Text = $"ROI Aktif ({poligonNoktalari.Count} köşe, {seciliPikselSayisi:N0} piksel) • P:{pVal}, C:{cVal:0}, R:{rVal}, G:{gVal}, B:{bVal}" +
+                (roiHistKontrastAktif ? $" • Hist Germe:[{roiHistMin}-{roiHistMax}]" : "");
 
             RoiHistogramCiz();
         }
 
         private void CizimiGuncelle()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
 
-            Bitmap bmp = BitmapConverter.ToBitmap(orijinalMat);
+            Bitmap bmp = (Bitmap)orijinalBmp.Clone();
             using (Graphics g = Graphics.FromImage(bmp))
             using (Pen kesikliKalem = new Pen(Color.Yellow, 2))
             using (Brush noktaFircasi = new SolidBrush(Color.Red))
@@ -748,7 +774,7 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
+            orijinalBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }

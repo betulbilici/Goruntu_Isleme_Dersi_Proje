@@ -1,16 +1,16 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 
 namespace GoruntuIsleme
 {
     public partial class Hafta2Odev1 : Form
     {
-        private Mat orijinalMat = null;
+        private Bitmap orijinalBmp = null;
         private ModernHapRozet rozetOrijinal;
         private ModernHapRozet rozetSonuc;
         private ModernSurgu modernSurguParlaklik;
@@ -272,18 +272,13 @@ namespace GoruntuIsleme
                     return;
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                using (Bitmap okunan = new Bitmap(stream))
                 {
-                    if (okunan.Empty())
+                    if (okunan.Width <= 0 || okunan.Height <= 0)
                         return;
 
-                    orijinalMat?.Dispose();
-                    orijinalMat = new Mat();
-                    if (okunan.Channels() == 1)
-                        Cv2.CvtColor(okunan, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        okunan.CopyTo(orijinalMat);
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(okunan);
 
                     OrijinaliGosterVeSifirla();
                 }
@@ -294,12 +289,22 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap Format24RgbKopya(Image kaynak)
+        {
+            Bitmap kopya = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(kopya))
+            {
+                g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
+            }
+            return kopya;
+        }
+
         private void OrijinaliGosterVeSifirla()
         {
             picOrijinal.Image?.Dispose();
-            picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
+            picOrijinal.Image = (Bitmap)orijinalBmp.Clone();
 
-            rozetOrijinal.MetinGuncelle($"{orijinalMat.Width} × {orijinalMat.Height}");
+            rozetOrijinal.MetinGuncelle($"{orijinalBmp.Width} × {orijinalBmp.Height}");
 
             if (modernSurguParlaklik != null)
                 modernSurguParlaklik.Value = 0;
@@ -313,13 +318,13 @@ namespace GoruntuIsleme
             if (lblSurguSol != null) lblSurguSol.Text = $"Parlaklık Değeri (b): {isaretli}";
             rozetSonuc?.MetinGuncelle($"b = {isaretli}");
 
-            if (orijinalMat == null || orijinalMat.Empty()) return;
+            if (orijinalBmp == null) return;
 
             ParlaklikUygula(bDegeri);
             if (lblAnaliz != null)
             {
                 string durum = bDegeri > 0 ? "Aydınlatma (+)" : (bDegeri < 0 ? "Karartma (-)" : "Orijinal Seviye");
-                lblAnaliz.Text = $"Boyut: {orijinalMat.Width}×{orijinalMat.Height} px • Parlaklık Sabiti (b): {isaretli} • Durum: {durum}";
+                lblAnaliz.Text = $"Boyut: {orijinalBmp.Width}×{orijinalBmp.Height} px • Parlaklık Sabiti (b): {isaretli} • Durum: {durum}";
             }
         }
 
@@ -329,10 +334,15 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Parlaklık Ayarı İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
+            {
+                using (Image okunan = Image.FromFile(dosyaYolu))
+                {
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(okunan);
+                }
+            }
+            catch
             {
                 MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -345,35 +355,52 @@ namespace GoruntuIsleme
         // f(x, y) = g(x, y)(R ± b, G ± b, B ± b)
         private void ParlaklikUygula(int b)
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
 
-            using (Mat sonucMat = new Mat(orijinalMat.Size(), MatType.CV_8UC3))
+            int genislik = orijinalBmp.Width;
+            int yukseklik = orijinalBmp.Height;
+            Bitmap sonucBmp = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+
+            Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+            BitmapData srcData = orijinalBmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = sonucBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
             {
-                int genislik = orijinalMat.Width;
-                int yukseklik = orijinalMat.Height;
+                int stride = Math.Abs(srcData.Stride);
+                int byteSayisi = stride * yukseklik;
+                byte[] src = new byte[byteSayisi];
+                byte[] dst = new byte[byteSayisi];
+
+                Marshal.Copy(srcData.Scan0, src, 0, byteSayisi);
 
                 for (int y = 0; y < yukseklik; y++)
                 {
+                    int satir = y * stride;
                     for (int x = 0; x < genislik; x++)
                     {
-                        Vec3b okunanRenk = orijinalMat.At<Vec3b>(y, x);
-
-                        int B = Math.Clamp(okunanRenk.Item0 + b, 0, 255);
-                        int G = Math.Clamp(okunanRenk.Item1 + b, 0, 255);
-                        int R = Math.Clamp(okunanRenk.Item2 + b, 0, 255);
-
-                        sonucMat.Set(y, x, new Vec3b((byte)B, (byte)G, (byte)R));
+                        int idx = satir + x * 3;
+                        dst[idx] = (byte)Math.Clamp(src[idx] + b, 0, 255);         // B
+                        dst[idx + 1] = (byte)Math.Clamp(src[idx + 1] + b, 0, 255); // G
+                        dst[idx + 2] = (byte)Math.Clamp(src[idx + 2] + b, 0, 255); // R
                     }
                 }
 
-                picSonuc.Image?.Dispose();
-                picSonuc.Image = BitmapConverter.ToBitmap(sonucMat);
+                Marshal.Copy(dst, 0, dstData.Scan0, byteSayisi);
             }
+            finally
+            {
+                orijinalBmp.UnlockBits(srcData);
+                sonucBmp.UnlockBits(dstData);
+            }
+
+            picSonuc.Image?.Dispose();
+            picSonuc.Image = sonucBmp;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
+            orijinalBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }

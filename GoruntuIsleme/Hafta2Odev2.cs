@@ -1,10 +1,10 @@
-﻿using System;
+using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -12,7 +12,7 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev2 : Form
     {
-        private Mat orijinalMat = null;
+        private Bitmap orijinalBmp = null;
         private int[] histGri = new int[256];
         private int[] histR = new int[256];
         private int[] histG = new int[256];
@@ -498,17 +498,12 @@ namespace GoruntuIsleme
                     return;
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat okunan = BitmapConverter.ToMat(bmp))
+                using (Bitmap okunan = new Bitmap(stream))
                 {
-                    if (okunan.Empty()) return;
+                    if (okunan.Width <= 0 || okunan.Height <= 0) return;
 
-                    orijinalMat?.Dispose();
-                    orijinalMat = new Mat();
-                    if (okunan.Channels() == 1)
-                        Cv2.CvtColor(okunan, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        okunan.CopyTo(orijinalMat);
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(okunan);
 
                     GoruntuyuHazirlaVeIsle();
                 }
@@ -519,15 +514,30 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap Format24RgbKopya(Image kaynak)
+        {
+            Bitmap kopya = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(kopya))
+            {
+                g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
+            }
+            return kopya;
+        }
+
         private void btnResimSec_Click(object sender, EventArgs e)
         {
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Eşikleme ve Histogram İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
+            {
+                using (Image okunan = Image.FromFile(dosyaYolu))
+                {
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(okunan);
+                }
+            }
+            catch
             {
                 MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -539,8 +549,8 @@ namespace GoruntuIsleme
         private void GoruntuyuHazirlaVeIsle()
         {
             picGiris.Image?.Dispose();
-            picGiris.Image = BitmapConverter.ToBitmap(orijinalMat);
-            rozetGiris.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
+            picGiris.Image = (Bitmap)orijinalBmp.Clone();
+            rozetGiris.MetinGuncelle($"{orijinalBmp.Width}×{orijinalBmp.Height}");
 
             HistogramlariHesapla();
             HistogramlariCiz();
@@ -549,28 +559,43 @@ namespace GoruntuIsleme
 
         private void HistogramlariHesapla()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
             Array.Clear(histGri, 0, 256);
             Array.Clear(histR, 0, 256);
             Array.Clear(histG, 0, 256);
             Array.Clear(histB, 0, 256);
 
-            for (int y = 0; y < orijinalMat.Height; y++)
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            BitmapData data = orijinalBmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
             {
-                for (int x = 0; x < orijinalMat.Width; x++)
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+                for (int y = 0; y < h; y++)
                 {
-                    Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
-                    byte b = bgr.Item0;
-                    byte g = bgr.Item1;
-                    byte r = bgr.Item2;
+                    int satir = y * stride;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int idx = satir + x * 3;
+                        byte b = buf[idx];
+                        byte g = buf[idx + 1];
+                        byte r = buf[idx + 2];
 
-                    histB[b]++;
-                    histG[g]++;
-                    histR[r]++;
+                        histB[b]++;
+                        histG[g]++;
+                        histR[r]++;
 
-                    byte gri = (byte)Math.Clamp(Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
-                    histGri[gri]++;
+                        byte gri = (byte)Math.Clamp(Math.Round(0.299 * r + 0.587 * g + 0.114 * b), 0, 255);
+                        histGri[gri]++;
+                    }
                 }
+            }
+            finally
+            {
+                orijinalBmp.UnlockBits(data);
             }
         }
 
@@ -584,7 +609,7 @@ namespace GoruntuIsleme
 
         private void GriHistogramCiz()
         {
-            if (picHistogram == null || orijinalMat == null) return;
+            if (picHistogram == null || orijinalBmp == null) return;
             int w = Math.Max(256, picHistogram.ClientSize.Width);
             int h = Math.Max(100, picHistogram.ClientSize.Height);
             picHistogram.Image?.Dispose();
@@ -593,7 +618,7 @@ namespace GoruntuIsleme
 
         private void RgbHistogramlariCiz()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
 
             if (picHistR != null)
             {
@@ -654,68 +679,86 @@ namespace GoruntuIsleme
 
         private void EsiklemeUygula()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
 
             bool griMod = (cmbMod != null && cmbMod.SelectedIndex == 0);
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            Bitmap sonucBmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            BitmapData srcData = orijinalBmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = sonucBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
 
-            if (griMod)
+            try
             {
-                int minT = surguMin.Value;
-                int maxT = surguMax.Value;
+                int stride = Math.Abs(srcData.Stride);
+                int byteSayisi = stride * h;
+                byte[] src = new byte[byteSayisi];
+                byte[] dst = new byte[byteSayisi];
+                Marshal.Copy(srcData.Scan0, src, 0, byteSayisi);
 
-                using (Mat sonucGri = new Mat(orijinalMat.Size(), MatType.CV_8UC1))
+                if (griMod)
                 {
-                    for (int y = 0; y < orijinalMat.Height; y++)
+                    int minT = surguMin.Value;
+                    int maxT = surguMax.Value;
+
+                    for (int y = 0; y < h; y++)
                     {
-                        for (int x = 0; x < orijinalMat.Width; x++)
+                        int satir = y * stride;
+                        for (int x = 0; x < w; x++)
                         {
-                            Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
-                            byte gri = (byte)Math.Clamp(Math.Round(0.299 * bgr.Item2 + 0.587 * bgr.Item1 + 0.114 * bgr.Item0), 0, 255);
-                            sonucGri.Set<byte>(y, x, (gri >= minT && gri <= maxT) ? gri : (byte)0);
+                            int idx = satir + x * 3;
+                            byte gri = (byte)Math.Clamp(Math.Round(0.299 * src[idx + 2] + 0.587 * src[idx + 1] + 0.114 * src[idx]), 0, 255);
+                            byte cikis = (gri >= minT && gri <= maxT) ? gri : (byte)0;
+                            dst[idx] = cikis;
+                            dst[idx + 1] = cikis;
+                            dst[idx + 2] = cikis;
                         }
                     }
 
-                    picCikis.Image?.Dispose();
-                    picCikis.Image = BitmapConverter.ToBitmap(sonucGri);
+                    if (lblAnaliz != null)
+                        lblAnaliz.Text = $"Mod: Gri-Ton Eşikleme • Aralık: [{minT} - {maxT}] • Boyut: {w}×{h} px";
                 }
-
-                if (lblAnaliz != null)
-                    lblAnaliz.Text = $"Mod: Gri-Ton Eşikleme • Aralık: [{minT} - {maxT}] • Boyut: {orijinalMat.Width}×{orijinalMat.Height} px";
-            }
-            else
-            {
-                int rMin = surguRMin.Value, rMax = surguRMax.Value;
-                int gMin = surguGMin.Value, gMax = surguGMax.Value;
-                int bMin = surguBMin.Value, bMax = surguBMax.Value;
-
-                using (Mat sonucRenkli = new Mat(orijinalMat.Size(), MatType.CV_8UC3))
+                else
                 {
-                    for (int y = 0; y < orijinalMat.Height; y++)
+                    int rMin = surguRMin.Value, rMax = surguRMax.Value;
+                    int gMin = surguGMin.Value, gMax = surguGMax.Value;
+                    int bMin = surguBMin.Value, bMax = surguBMax.Value;
+
+                    for (int y = 0; y < h; y++)
                     {
-                        for (int x = 0; x < orijinalMat.Width; x++)
+                        int satir = y * stride;
+                        for (int x = 0; x < w; x++)
                         {
-                            Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
-
-                            byte b = (bgr.Item0 >= bMin && bgr.Item0 <= bMax) ? bgr.Item0 : (byte)0;
-                            byte g = (bgr.Item1 >= gMin && bgr.Item1 <= gMax) ? bgr.Item1 : (byte)0;
-                            byte r = (bgr.Item2 >= rMin && bgr.Item2 <= rMax) ? bgr.Item2 : (byte)0;
-
-                            sonucRenkli.Set(y, x, new Vec3b(b, g, r));
+                            int idx = satir + x * 3;
+                            byte b = (src[idx] >= bMin && src[idx] <= bMax) ? src[idx] : (byte)0;
+                            byte g = (src[idx + 1] >= gMin && src[idx + 1] <= gMax) ? src[idx + 1] : (byte)0;
+                            byte r = (src[idx + 2] >= rMin && src[idx + 2] <= rMax) ? src[idx + 2] : (byte)0;
+                            dst[idx] = b;
+                            dst[idx + 1] = g;
+                            dst[idx + 2] = r;
                         }
                     }
 
-                    picCikis.Image?.Dispose();
-                    picCikis.Image = BitmapConverter.ToBitmap(sonucRenkli);
+                    if (lblAnaliz != null)
+                        lblAnaliz.Text = $"Mod: Renkli (RGB) • R[{rMin}-{rMax}] G[{gMin}-{gMax}] B[{bMin}-{bMax}] • {w}×{h} px";
                 }
 
-                if (lblAnaliz != null)
-                    lblAnaliz.Text = $"Mod: Renkli (RGB) • R[{rMin}-{rMax}] G[{gMin}-{gMax}] B[{bMin}-{bMax}] • {orijinalMat.Width}×{orijinalMat.Height} px";
+                Marshal.Copy(dst, 0, dstData.Scan0, byteSayisi);
             }
+            finally
+            {
+                orijinalBmp.UnlockBits(srcData);
+                sonucBmp.UnlockBits(dstData);
+            }
+
+            picCikis.Image?.Dispose();
+            picCikis.Image = sonucBmp;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
+            orijinalBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }

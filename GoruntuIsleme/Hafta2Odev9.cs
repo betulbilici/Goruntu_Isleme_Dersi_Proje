@@ -1,11 +1,11 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -13,7 +13,7 @@ namespace GoruntuIsleme
 {
     public partial class Hafta2Odev9 : Form
     {
-        private Mat orijinalMat = null;
+        private Bitmap orijinalBmp = null;
         private int[] griHistogram = new int[256];
         private int[] islenmisHistogram = new int[256];
         private bool islenmisHistogramHazir = false;
@@ -222,7 +222,7 @@ namespace GoruntuIsleme
             picHistogram.MouseUp += PicHistogram_MouseUp;
             picHistogram.Resize += (s, e) =>
             {
-                if (orijinalMat != null) HistogramCiz(surguEsik.Value);
+                if (orijinalBmp != null) HistogramCiz(surguEsik.Value);
             };
 
             histKart.Controls.Add(picHistogram);
@@ -383,18 +383,13 @@ namespace GoruntuIsleme
                     return;
 
                 using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
+                using (Bitmap yuklenen = new Bitmap(stream))
                 {
-                    if (yuklenen.Empty())
+                    if (yuklenen.Width <= 0 || yuklenen.Height <= 0)
                         return;
 
-                    orijinalMat?.Dispose();
-                    orijinalMat = new Mat();
-                    if (yuklenen.Channels() == 1)
-                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        yuklenen.CopyTo(orijinalMat);
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(yuklenen);
 
                     GoruntuyuEkranaYerlestir();
                 }
@@ -405,12 +400,22 @@ namespace GoruntuIsleme
             }
         }
 
+        private static Bitmap Format24RgbKopya(Image kaynak)
+        {
+            Bitmap kopya = new Bitmap(kaynak.Width, kaynak.Height, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(kopya))
+            {
+                g.DrawImage(kaynak, 0, 0, kaynak.Width, kaynak.Height);
+            }
+            return kopya;
+        }
+
         private void GoruntuyuEkranaYerlestir()
         {
             bolgeselIsikMerkezi = null;
             picGiris.Image?.Dispose();
-            picGiris.Image = BitmapConverter.ToBitmap(orijinalMat);
-            rozetGiris.MetinGuncelle($"{orijinalMat.Width}×{orijinalMat.Height}");
+            picGiris.Image = (Bitmap)orijinalBmp.Clone();
+            rozetGiris.MetinGuncelle($"{orijinalBmp.Width}×{orijinalBmp.Height}");
 
             HistogramHesapla();
             AlgoritmayiUygula();
@@ -421,10 +426,15 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Gece Görüş / Dinamik Kontrast İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-
-            if (orijinalMat.Empty())
+            try
+            {
+                using (Image yuklenen = Image.FromFile(dosyaYolu))
+                {
+                    orijinalBmp?.Dispose();
+                    orijinalBmp = Format24RgbKopya(yuklenen);
+                }
+            }
+            catch
             {
                 MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -437,13 +447,13 @@ namespace GoruntuIsleme
         {
             gercekX = 0;
             gercekY = 0;
-            if (orijinalMat == null || picGiris.ClientSize.Width <= 0 || picGiris.ClientSize.Height <= 0)
+            if (orijinalBmp == null || picGiris.ClientSize.Width <= 0 || picGiris.ClientSize.Height <= 0)
                 return false;
 
             float kutuW = picGiris.ClientSize.Width;
             float kutuH = picGiris.ClientSize.Height;
-            float resimW = orijinalMat.Width;
-            float resimH = orijinalMat.Height;
+            float resimW = orijinalBmp.Width;
+            float resimH = orijinalBmp.Height;
 
             float olcek = Math.Min(kutuW / resimW, kutuH / resimH);
             float cizilenW = resimW * olcek;
@@ -454,12 +464,12 @@ namespace GoruntuIsleme
             gercekX = (int)((mouseX - boslukX) / olcek);
             gercekY = (int)((mouseY - boslukY) / olcek);
 
-            return gercekX >= 0 && gercekX < orijinalMat.Width && gercekY >= 0 && gercekY < orijinalMat.Height;
+            return gercekX >= 0 && gercekX < orijinalBmp.Width && gercekY >= 0 && gercekY < orijinalBmp.Height;
         }
 
         private void PicGiris_MouseDown(object sender, MouseEventArgs e)
         {
-            if (orijinalMat == null || e.Button != MouseButtons.Left) return;
+            if (orijinalBmp == null || e.Button != MouseButtons.Left) return;
 
             if (EkranKoordinatiniResmeCevir(e.X, e.Y, out int rx, out int ry))
             {
@@ -470,7 +480,7 @@ namespace GoruntuIsleme
 
         private void HistogramdanMidAyarla(int mouseX)
         {
-            if (orijinalMat == null || picHistogram.ClientSize.Width <= 1) return;
+            if (orijinalBmp == null || picHistogram.ClientSize.Width <= 1) return;
 
             int yeniMid = Math.Clamp((int)((float)mouseX / (picHistogram.ClientSize.Width - 1) * 255f), surguEsik.Minimum, surguEsik.Maximum);
             surguEsik.Value = yeniMid;
@@ -480,14 +490,14 @@ namespace GoruntuIsleme
 
         private void PicHistogram_MouseDown(object sender, MouseEventArgs e)
         {
-            if (orijinalMat == null || e.Button != MouseButtons.Left) return;
+            if (orijinalBmp == null || e.Button != MouseButtons.Left) return;
             histogramSurukleniyor = true;
             HistogramdanMidAyarla(e.X);
         }
 
         private void PicHistogram_MouseMove(object sender, MouseEventArgs e)
         {
-            if (!histogramSurukleniyor || orijinalMat == null) return;
+            if (!histogramSurukleniyor || orijinalBmp == null) return;
             HistogramdanMidAyarla(e.X);
         }
 
@@ -504,17 +514,32 @@ namespace GoruntuIsleme
 
         private void HistogramHesapla()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
             Array.Clear(griHistogram, 0, 256);
 
-            for (int y = 0; y < orijinalMat.Height; y++)
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            BitmapData data = orijinalBmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            try
             {
-                for (int x = 0; x < orijinalMat.Width; x++)
+                int stride = Math.Abs(data.Stride);
+                byte[] buf = new byte[stride * h];
+                Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+                for (int y = 0; y < h; y++)
                 {
-                    Vec3b c = orijinalMat.At<Vec3b>(y, x);
-                    int gri = (int)(c.Item2 * 0.299 + c.Item1 * 0.587 + c.Item0 * 0.114);
-                    griHistogram[Math.Clamp(gri, 0, 255)]++;
+                    int satir = y * stride;
+                    for (int x = 0; x < w; x++)
+                    {
+                        int idx = satir + x * 3;
+                        int gri = (int)(buf[idx + 2] * 0.299 + buf[idx + 1] * 0.587 + buf[idx] * 0.114);
+                        griHistogram[Math.Clamp(gri, 0, 255)]++;
+                    }
                 }
+            }
+            finally
+            {
+                orijinalBmp.UnlockBits(data);
             }
         }
 
@@ -583,7 +608,7 @@ namespace GoruntuIsleme
 
         private void AlgoritmayiUygula()
         {
-            if (orijinalMat == null) return;
+            if (orijinalBmp == null) return;
 
             SinirlariDuzenle();
 
@@ -595,42 +620,55 @@ namespace GoruntuIsleme
 
             Array.Clear(islenmisHistogram, 0, 256);
 
-            using (Mat islenmis = new Mat(orijinalMat.Height, orijinalMat.Width, MatType.CV_8UC3))
+            byte[] lut = new byte[256];
+            for (int i = 0; i < 256; i++)
             {
-                byte[] lut = new byte[256];
-                for (int i = 0; i < 256; i++)
+                if (i <= minVal)
                 {
-                    if (i <= minVal)
-                    {
-                        lut[i] = 0;
-                    }
-                    else if (i <= mid)
-                    {
-                        double oran = (double)(i - minVal) / Math.Max(1, mid - minVal);
-                        lut[i] = (byte)Math.Min(255, Math.Pow(oran, 0.6) * 180.0);
-                    }
-                    else if (i <= maxVal)
-                    {
-                        double oran = (double)(i - mid) / Math.Max(1, maxVal - mid);
-                        lut[i] = (byte)Math.Min(255, 180.0 + (oran * 75.0));
-                    }
-                    else
-                    {
-                        lut[i] = 255;
-                    }
+                    lut[i] = 0;
                 }
+                else if (i <= mid)
+                {
+                    double oran = (double)(i - minVal) / Math.Max(1, mid - minVal);
+                    lut[i] = (byte)Math.Min(255, Math.Pow(oran, 0.6) * 180.0);
+                }
+                else if (i <= maxVal)
+                {
+                    double oran = (double)(i - mid) / Math.Max(1, maxVal - mid);
+                    lut[i] = (byte)Math.Min(255, 180.0 + (oran * 75.0));
+                }
+                else
+                {
+                    lut[i] = 255;
+                }
+            }
+
+            int w = orijinalBmp.Width;
+            int h = orijinalBmp.Height;
+            Bitmap bmpCikis = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            Rectangle rect = new Rectangle(0, 0, w, h);
+            BitmapData srcData = orijinalBmp.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = bmpCikis.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
+            {
+                int stride = Math.Abs(srcData.Stride);
+                int byteSayisi = stride * h;
+                byte[] src = new byte[byteSayisi];
+                byte[] dst = new byte[byteSayisi];
+                Marshal.Copy(srcData.Scan0, src, 0, byteSayisi);
 
                 double yaricapKare = yaricap * yaricap;
 
-                for (int y = 0; y < orijinalMat.Height; y++)
+                for (int y = 0; y < h; y++)
                 {
-                    for (int x = 0; x < orijinalMat.Width; x++)
+                    int satir = y * stride;
+                    for (int x = 0; x < w; x++)
                     {
-                        Vec3b bgr = orijinalMat.At<Vec3b>(y, x);
-
-                        double b = lut[bgr.Item0];
-                        double g = lut[bgr.Item1];
-                        double r = lut[bgr.Item2];
+                        int idx = satir + x * 3;
+                        double b = lut[src[idx]];
+                        double g = lut[src[idx + 1]];
+                        double r = lut[src[idx + 2]];
 
                         if (bolgeselIsikMerkezi.HasValue)
                         {
@@ -659,33 +697,40 @@ namespace GoruntuIsleme
                         g = Math.Clamp(g, 0, 255);
                         r = Math.Clamp(r, 0, 255);
 
-                        islenmis.Set(y, x, new Vec3b((byte)b, (byte)g, (byte)r));
+                        dst[idx] = (byte)b;
+                        dst[idx + 1] = (byte)g;
+                        dst[idx + 2] = (byte)r;
 
                         int griSonuc = (int)(r * 0.299 + g * 0.587 + b * 0.114);
                         islenmisHistogram[Math.Clamp(griSonuc, 0, 255)]++;
                     }
                 }
 
-                islenmisHistogramHazir = true;
-
-                Bitmap bmpCikis = BitmapConverter.ToBitmap(islenmis);
-
-                if (bolgeselIsikMerkezi.HasValue)
-                {
-                    using (Graphics gr = Graphics.FromImage(bmpCikis))
-                    using (Pen cemberKalem = new Pen(Color.Cyan, 2))
-                    {
-                        cemberKalem.DashStyle = DashStyle.Dot;
-                        gr.DrawEllipse(cemberKalem,
-                            bolgeselIsikMerkezi.Value.X - yaricap,
-                            bolgeselIsikMerkezi.Value.Y - yaricap,
-                            yaricap * 2, yaricap * 2);
-                    }
-                }
-
-                picCikis.Image?.Dispose();
-                picCikis.Image = bmpCikis;
+                Marshal.Copy(dst, 0, dstData.Scan0, byteSayisi);
             }
+            finally
+            {
+                orijinalBmp.UnlockBits(srcData);
+                bmpCikis.UnlockBits(dstData);
+            }
+
+            islenmisHistogramHazir = true;
+
+            if (bolgeselIsikMerkezi.HasValue)
+            {
+                using (Graphics gr = Graphics.FromImage(bmpCikis))
+                using (Pen cemberKalem = new Pen(Color.Cyan, 2))
+                {
+                    cemberKalem.DashStyle = DashStyle.Dot;
+                    gr.DrawEllipse(cemberKalem,
+                        bolgeselIsikMerkezi.Value.X - yaricap,
+                        bolgeselIsikMerkezi.Value.Y - yaricap,
+                        yaricap * 2, yaricap * 2);
+                }
+            }
+
+            picCikis.Image?.Dispose();
+            picCikis.Image = bmpCikis;
 
             HistogramCiz(mid);
 
@@ -698,7 +743,7 @@ namespace GoruntuIsleme
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
+            orijinalBmp?.Dispose();
             base.OnFormClosed(e);
         }
     }
