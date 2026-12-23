@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -12,7 +12,7 @@ namespace GoruntuIsleme
 {
     public partial class Hafta1Odev3 : Form
     {
-        private Mat? orijinalMat;
+        private Bitmap? orijinalBitmap;
         private ModernHapRozet rozetOrijinal;
         private ModernHapRozet rozetSonuc;
 
@@ -28,7 +28,8 @@ namespace GoruntuIsleme
 
             FormClosed += (s, e) =>
             {
-                orijinalMat?.Dispose();
+                orijinalBitmap?.Dispose();
+                orijinalBitmap = null;
             };
         }
 
@@ -68,7 +69,7 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "Örnekleme & Nicemleme",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 18),
                 AutoSize = true
@@ -85,7 +86,7 @@ namespace GoruntuIsleme
             Label lblOrnekleme = new Label
             {
                 Text = "Örnekleme Adımı (Uzamsal):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 108),
                 AutoSize = true
@@ -104,7 +105,7 @@ namespace GoruntuIsleme
             Label lblNicemleme = new Label
             {
                 Text = "Renk Nicemleme (Ton Adımı):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 176),
                 AutoSize = true
@@ -199,7 +200,7 @@ namespace GoruntuIsleme
                 UseMnemonic = false,
                 AutoSize = true,
                 Location = new Point(0, 5),
-                Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
             };
@@ -208,10 +209,10 @@ namespace GoruntuIsleme
             if (sagUstRozet != null)
             {
                 sagUstRozet.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-                sagUstRozet.Location = new Point(pnlKartUst.Width - sagUstRozet.Width - 2, 3);
+                sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 3);
                 pnlKartUst.Resize += (s, e) =>
                 {
-                    sagUstRozet.Location = new Point(pnlKartUst.Width - sagUstRozet.Width - 2, 3);
+                    sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 3);
                 };
                 pnlKartUst.Controls.Add(sagUstRozet);
                 sagUstRozet.BringToFront();
@@ -227,6 +228,38 @@ namespace GoruntuIsleme
             kart.Controls.Add(mevcutPb);
             kart.Controls.Add(pnlKartUst);
             tablo.Controls.Add(kart, sutun, satir);
+        }
+
+        private static Bitmap Boyutlandir1000(Image kaynak)
+        {
+            Bitmap hedef = new Bitmap(1000, 1000, PixelFormat.Format24bppRgb);
+            using Graphics g = Graphics.FromImage(hedef);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.DrawImage(kaynak, 0, 0, 1000, 1000);
+            return hedef;
+        }
+
+        private void OrijinalGoruntuyuAta(Bitmap yeni1000)
+        {
+            Bitmap yeniOrijinal = (Bitmap)yeni1000.Clone();
+            Bitmap yeniSonuc = (Bitmap)yeni1000.Clone();
+
+            Bitmap? eskiOrijinal = orijinalBitmap;
+            Image? eskiPbOrijinal = picOrijinal.Image;
+            Image? eskiPbSonuc = picSonuc.Image;
+
+            orijinalBitmap = yeni1000;
+            picOrijinal.Image = yeniOrijinal;
+            picSonuc.Image = yeniSonuc;
+
+            eskiPbOrijinal?.Dispose();
+            eskiPbSonuc?.Dispose();
+            eskiOrijinal?.Dispose();
+
+            rozetOrijinal.MetinGuncelle("1000 × 1000");
+            rozetSonuc.MetinGuncelle("Hazır");
         }
 
         // GÖMÜLÜ KAYNAKTAN (hafta1-3.jpg) VARSAYILAN GÖRÜNTÜ YÜKLEME
@@ -248,28 +281,9 @@ namespace GoruntuIsleme
                 if (stream == null)
                     return;
 
-                using Bitmap bmp = new Bitmap(stream);
-                using Mat yuklenen = BitmapConverter.ToMat(bmp);
-                if (yuklenen.Empty())
-                    return;
-
-                Mat yeniMat = new Mat();
-                Cv2.Resize(yuklenen, yeniMat, new OpenCvSharp.Size(1000, 1000));
-
-                orijinalMat?.Dispose();
-                orijinalMat = yeniMat;
-
-                var eskiOrijinal = picOrijinal.Image;
-                var eskiSonuc = picSonuc.Image;
-
-                picOrijinal.Image = BitmapConverter.ToBitmap(orijinalMat);
-                picSonuc.Image = BitmapConverter.ToBitmap(orijinalMat);
-
-                eskiOrijinal?.Dispose();
-                eskiSonuc?.Dispose();
-
-                rozetOrijinal.MetinGuncelle("1000 × 1000");
-                rozetSonuc.MetinGuncelle("Hazır");
+                using Bitmap yuklenen = new Bitmap(stream);
+                Bitmap boyutlu = Boyutlandir1000(yuklenen);
+                OrijinalGoruntuyuAta(boyutlu);
             }
             catch
             {
@@ -290,53 +304,9 @@ namespace GoruntuIsleme
 
             try
             {
-                using Mat yuklenen = Cv2.ImRead(ofd.FileName, ImreadModes.Color);
-
-                if (yuklenen.Empty())
-                {
-                    MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                Mat yeniMat = new Mat();
-
-                try
-                {
-                    Cv2.Resize(yuklenen, yeniMat, new OpenCvSharp.Size(1000, 1000));
-
-                    Bitmap yeniOrijinal = BitmapConverter.ToBitmap(yeniMat);
-                    Bitmap yeniSonuc;
-
-                    try
-                    {
-                        yeniSonuc = BitmapConverter.ToBitmap(yeniMat);
-                    }
-                    catch
-                    {
-                        yeniOrijinal.Dispose();
-                        throw;
-                    }
-
-                    orijinalMat?.Dispose();
-                    orijinalMat = yeniMat;
-                    yeniMat = null!;
-
-                    var eskiOrijinal = picOrijinal.Image;
-                    var eskiSonuc = picSonuc.Image;
-
-                    picOrijinal.Image = yeniOrijinal;
-                    picSonuc.Image = yeniSonuc;
-
-                    eskiOrijinal?.Dispose();
-                    eskiSonuc?.Dispose();
-
-                    rozetOrijinal.MetinGuncelle("1000 × 1000");
-                    rozetSonuc.MetinGuncelle("Hazır");
-                }
-                finally
-                {
-                    yeniMat?.Dispose();
-                }
+                using Bitmap yuklenen = new Bitmap(ofd.FileName);
+                Bitmap boyutlu = Boyutlandir1000(yuklenen);
+                OrijinalGoruntuyuAta(boyutlu);
             }
             catch (Exception ex)
             {
@@ -344,10 +314,10 @@ namespace GoruntuIsleme
             }
         }
 
-        // ÖRNEKLEME VE RENK NİCEMLEME
+        // ÖRNEKLEME VE RENK NİCEMLEME (LockBits ile 1000x1000 üzerinde hızlı saf C#)
         private void btnUygula_Click(object sender, EventArgs e)
         {
-            if (orijinalMat == null || orijinalMat.Empty())
+            if (orijinalBitmap == null)
             {
                 MessageBox.Show("Lütfen önce bir resim yükleyin!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -370,43 +340,73 @@ namespace GoruntuIsleme
 
             try
             {
-                using Mat sonucMat = orijinalMat.Clone();
+                int genislik = orijinalBitmap.Width;
+                int yukseklik = orijinalBitmap.Height;
 
-                int yukseklik = orijinalMat.Rows;
-                int genislik = orijinalMat.Cols;
+                Bitmap kaynak = orijinalBitmap.PixelFormat == PixelFormat.Format24bppRgb
+                    ? orijinalBitmap
+                    : orijinalBitmap.Clone(new Rectangle(0, 0, genislik, yukseklik), PixelFormat.Format24bppRgb);
 
-                for (int y = 0; y < yukseklik; y += adim)
+                Bitmap sonuc = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+
+                Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+                BitmapData srcData = kaynak.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+                BitmapData dstData = sonuc.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+                try
                 {
-                    for (int x = 0; x < genislik; x += adim)
+                    int srcStride = srcData.Stride;
+                    int dstStride = dstData.Stride;
+                    byte[] srcBuffer = new byte[Math.Abs(srcStride) * yukseklik];
+                    byte[] dstBuffer = new byte[Math.Abs(dstStride) * yukseklik];
+
+                    System.Runtime.InteropServices.Marshal.Copy(srcData.Scan0, srcBuffer, 0, srcBuffer.Length);
+
+                    for (int y = 0; y < yukseklik; y += adim)
                     {
-                        Vec3b renk = orijinalMat.At<Vec3b>(y, x);
-
-                        if (qAdim > 0)
-                        {
-                            renk.Item0 = Yuvarla(renk.Item0, qAdim);
-                            renk.Item1 = Yuvarla(renk.Item1, qAdim);
-                            renk.Item2 = Yuvarla(renk.Item2, qAdim);
-                        }
-
                         int maxY = Math.Min(y + adim, yukseklik);
-                        int maxX = Math.Min(x + adim, genislik);
-
-                        for (int by = y; by < maxY; by++)
+                        for (int x = 0; x < genislik; x += adim)
                         {
-                            for (int bx = x; bx < maxX; bx++)
+                            int srcIdx = y * srcStride + x * 3;
+                            byte b = srcBuffer[srcIdx];
+                            byte g = srcBuffer[srcIdx + 1];
+                            byte r = srcBuffer[srcIdx + 2];
+
+                            if (qAdim > 0)
                             {
-                                sonucMat.Set(by, bx, renk);
+                                b = Yuvarla(b, qAdim);
+                                g = Yuvarla(g, qAdim);
+                                r = Yuvarla(r, qAdim);
+                            }
+
+                            int maxX = Math.Min(x + adim, genislik);
+                            for (int by = y; by < maxY; by++)
+                            {
+                                int rowOffset = by * dstStride;
+                                for (int bx = x; bx < maxX; bx++)
+                                {
+                                    int dstIdx = rowOffset + bx * 3;
+                                    dstBuffer[dstIdx] = b;
+                                    dstBuffer[dstIdx + 1] = g;
+                                    dstBuffer[dstIdx + 2] = r;
+                                }
                             }
                         }
                     }
+
+                    System.Runtime.InteropServices.Marshal.Copy(dstBuffer, 0, dstData.Scan0, dstBuffer.Length);
+                }
+                finally
+                {
+                    kaynak.UnlockBits(srcData);
+                    sonuc.UnlockBits(dstData);
+                    if (!ReferenceEquals(kaynak, orijinalBitmap))
+                        kaynak.Dispose();
                 }
 
-                Bitmap yeniGoruntu = BitmapConverter.ToBitmap(sonucMat);
-                var eskiGoruntu = picSonuc.Image;
-
-                picSonuc.Image = yeniGoruntu;
+                Image? eskiGoruntu = picSonuc.Image;
+                picSonuc.Image = sonuc;
                 picSonuc.SizeMode = PictureBoxSizeMode.Zoom;
-
                 eskiGoruntu?.Dispose();
 
                 string qMetin = qAdim > 0 ? $" | Q:{qAdim}" : "";

@@ -1,10 +1,10 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 
 namespace GoruntuIsleme
 {
@@ -65,22 +65,22 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "İşlem Kontrolleri",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(18, 18),
+                Location = new Point(18, 18),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblKontrolBaslik);
 
             // Resim Seç Butonu (Mevcut btnResimSec_Click metoduna bağlı)
             ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Resim Seç", true, 252, 40);
-            btnModernResimSec.Location = new System.Drawing.Point(18, 52);
+            btnModernResimSec.Location = new Point(18, 52);
             btnModernResimSec.Click += btnResimSec_Click;
             pnlSag.Controls.Add(btnModernResimSec);
 
             // Temizle Butonu
             ModernHapButon btnTemizle = FormGezintiYardimcisi.ModernButonOlustur("🔄 Temizle", false, 252, 38);
-            btnTemizle.Location = new System.Drawing.Point(18, 102);
+            btnTemizle.Location = new Point(18, 102);
             btnTemizle.Click += BtnTemizle_Click;
             pnlSag.Controls.Add(btnTemizle);
 
@@ -90,8 +90,8 @@ namespace GoruntuIsleme
             {
                 ModernKartPanel ornekKart = new ModernKartPanel
                 {
-                    Location = new System.Drawing.Point(18, 154),
-                    Size = new System.Drawing.Size(252, 130),
+                    Location = new Point(18, 154),
+                    Size = new Size(252, 130),
                     Padding = new Padding(8)
                 };
 
@@ -100,7 +100,7 @@ namespace GoruntuIsleme
                     Text = "Referans Şema",
                     Dock = DockStyle.Top,
                     Height = 20,
-                    Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold),
+                    Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
                     ForeColor = FormGezintiYardimcisi.KoyuMaviYazi,
                     BackColor = Color.White
                 };
@@ -120,8 +120,8 @@ namespace GoruntuIsleme
 
             // Açık Mavi Açıklama Kartı
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new System.Drawing.Point(18, bilgiKartiY),
-                boyut: new System.Drawing.Size(252, 240),
+                konum: new Point(18, bilgiKartiY),
+                boyut: new Size(252, 240),
                 icerikEtiketi: out lblBilgi
             );
             lblBilgi.Text =
@@ -130,7 +130,7 @@ namespace GoruntuIsleme
                 "• (2-1-3): Yapay Renk (GRB)\n" +
                 "• (1-3-2): Yapay Renk (RBG)\n" +
                 "• (2-3-1): Yapay Renk (GBR)\n\n" +
-                "Not: OpenCV matrisleri BGR sırasıyla tutulduğu için manuel Vec3b döngüsü ile bant sıraları yeniden birleştirilir.";
+                "Not: Bitmap belleği B-G-R sırasıyla tutulduğu için LockBits döngüsüyle bant sıraları yeniden birleştirilir.";
             pnlSag.Controls.Add(bilgiKarti);
 
             // 4. Orta Çalışma Alanı (Designer'daki 4 PictureBox'ı Modern Kartlara Taşıma)
@@ -211,8 +211,8 @@ namespace GoruntuIsleme
                 Text = baslik,
                 UseMnemonic = false,
                 AutoSize = true,
-                Location = new System.Drawing.Point(0, 4),
-                Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold),
+                Location = new Point(0, 4),
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
             };
@@ -221,10 +221,10 @@ namespace GoruntuIsleme
             if (sagUstRozet != null)
             {
                 sagUstRozet.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-                sagUstRozet.Location = new System.Drawing.Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
+                sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 2);
                 pnlKartUst.Resize += (s, e) =>
                 {
-                    sagUstRozet.Location = new System.Drawing.Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
+                    sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 2);
                 };
                 pnlKartUst.Controls.Add(sagUstRozet);
             }
@@ -261,15 +261,12 @@ namespace GoruntuIsleme
                 if (kaynakAdi == null)
                     return;
 
-                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat original = BitmapConverter.ToMat(bmp))
-                {
-                    if (original.Empty())
-                        return;
+                using Stream stream = asm.GetManifestResourceStream(kaynakAdi);
+                if (stream == null)
+                    return;
 
-                    BantBilesimleriniUretVeGoster(original);
-                }
+                using Bitmap original = new Bitmap(stream);
+                BantBilesimleriniUretVeGoster(original);
             }
             catch
             {
@@ -277,66 +274,101 @@ namespace GoruntuIsleme
             }
         }
 
-        private void BantBilesimleriniUretVeGoster(Mat original)
+        private void BantBilesimleriniUretVeGoster(Bitmap original)
         {
-            Mat bgrKaynak = original;
-            Mat geciciGri = null;
+            int genislik = original.Width;
+            int yukseklik = original.Height;
+            Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+
+            Bitmap kaynak = original.PixelFormat == PixelFormat.Format24bppRgb
+                ? original
+                : original.Clone(rect, PixelFormat.Format24bppRgb);
+
+            Bitmap bmp213 = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+            Bitmap bmp132 = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+            Bitmap bmp231 = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+
+            BitmapData srcData = kaynak.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData d213 = bmp213.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            BitmapData d132 = bmp132.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+            BitmapData d231 = bmp231.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
 
             try
             {
-                if (original.Channels() == 1)
+                int srcStride = srcData.Stride;
+                int dstStride = d213.Stride;
+
+                byte[] srcBuf = new byte[Math.Abs(srcStride) * yukseklik];
+                byte[] buf213 = new byte[Math.Abs(dstStride) * yukseklik];
+                byte[] buf132 = new byte[Math.Abs(dstStride) * yukseklik];
+                byte[] buf231 = new byte[Math.Abs(dstStride) * yukseklik];
+
+                Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                for (int y = 0; y < yukseklik; y++)
                 {
-                    geciciGri = new Mat();
-                    Cv2.CvtColor(original, geciciGri, ColorConversionCodes.GRAY2BGR);
-                    bgrKaynak = geciciGri;
-                }
+                    int srcRow = y * srcStride;
+                    int dstRow = y * dstStride;
 
-                int yukseklik = bgrKaynak.Rows;
-                int genislik = bgrKaynak.Cols;
-
-                // 1. Bant Birleşimi (1-2-3): Doğal Renk (RGB)
-                picOrijinal.Image?.Dispose();
-                picOrijinal.Image = BitmapConverter.ToBitmap(bgrKaynak);
-
-                using (Mat mat213 = new Mat(yukseklik, genislik, MatType.CV_8UC3))
-                using (Mat mat132 = new Mat(yukseklik, genislik, MatType.CV_8UC3))
-                using (Mat mat231 = new Mat(yukseklik, genislik, MatType.CV_8UC3))
-                {
-                    for (int y = 0; y < yukseklik; y++)
+                    for (int x = 0; x < genislik; x++)
                     {
-                        for (int x = 0; x < genislik; x++)
-                        {
-                            Vec3b p = bgrKaynak.At<Vec3b>(y, x);
-                            byte b = p.Item0; // Bant 3
-                            byte g = p.Item1; // Bant 2
-                            byte r = p.Item2; // Bant 1
+                        int idx = srcRow + x * 3;
+                        int dIdx = dstRow + x * 3;
 
-                            // (2-1-3) GRB -> BGR: (B, R, G)
-                            mat213.Set(y, x, new Vec3b(b, r, g));
-                            // (1-3-2) RBG -> BGR: (G, B, R)
-                            mat132.Set(y, x, new Vec3b(g, b, r));
-                            // (2-3-1) GBR -> BGR: (R, B, G)
-                            mat231.Set(y, x, new Vec3b(r, b, g));
-                        }
+                        byte b = srcBuf[idx];     // Bant 3
+                        byte g = srcBuf[idx + 1]; // Bant 2
+                        byte r = srcBuf[idx + 2]; // Bant 1
+
+                        // (2-1-3) GRB -> BGR: (B, R, G)
+                        buf213[dIdx] = b;
+                        buf213[dIdx + 1] = r;
+                        buf213[dIdx + 2] = g;
+
+                        // (1-3-2) RBG -> BGR: (G, B, R)
+                        buf132[dIdx] = g;
+                        buf132[dIdx + 1] = b;
+                        buf132[dIdx + 2] = r;
+
+                        // (2-3-1) GBR -> BGR: (R, B, G)
+                        buf231[dIdx] = r;
+                        buf231[dIdx + 1] = b;
+                        buf231[dIdx + 2] = g;
                     }
-
-                    picBant213.Image?.Dispose();
-                    picBant213.Image = BitmapConverter.ToBitmap(mat213);
-
-                    picBant132.Image?.Dispose();
-                    picBant132.Image = BitmapConverter.ToBitmap(mat132);
-
-                    picBant231.Image?.Dispose();
-                    picBant231.Image = BitmapConverter.ToBitmap(mat231);
                 }
 
-                rozetOrijinal.MetinGuncelle($"{bgrKaynak.Width} × {bgrKaynak.Height}");
-                lblAnaliz.Text = $"Görüntü işlendi ({bgrKaynak.Width}×{bgrKaynak.Height} px) • Manuel Vec3b döngüsü ile (1-2-3), (2-1-3), (1-3-2) ve (2-3-1) oluşturuldu.";
+                Marshal.Copy(buf213, 0, d213.Scan0, buf213.Length);
+                Marshal.Copy(buf132, 0, d132.Scan0, buf132.Length);
+                Marshal.Copy(buf231, 0, d231.Scan0, buf231.Length);
             }
             finally
             {
-                geciciGri?.Dispose();
+                kaynak.UnlockBits(srcData);
+                bmp213.UnlockBits(d213);
+                bmp132.UnlockBits(d132);
+                bmp231.UnlockBits(d231);
             }
+
+            Bitmap yeniOrijinal = (Bitmap)kaynak.Clone();
+            if (!ReferenceEquals(kaynak, original))
+                kaynak.Dispose();
+
+            Image eskiOrijinal = picOrijinal.Image;
+            Image eski213 = picBant213.Image;
+            Image eski132 = picBant132.Image;
+            Image eski231 = picBant231.Image;
+
+            picOrijinal.Image = yeniOrijinal;
+            picBant213.Image = bmp213;
+            picBant132.Image = bmp132;
+            picBant231.Image = bmp231;
+
+            eskiOrijinal?.Dispose();
+            eski213?.Dispose();
+            eski132?.Dispose();
+            eski231?.Dispose();
+
+            rozetOrijinal.MetinGuncelle($"{genislik} × {yukseklik}");
+            lblAnaliz.Text = $"Görüntü işlendi ({genislik}×{yukseklik} px) • Saf LockBits döngüsü ile (1-2-3), (2-1-3), (1-3-2) ve (2-3-1) oluşturuldu.";
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -344,15 +376,14 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Bant Birleşimi İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            using (Mat original = Cv2.ImRead(dosyaYolu, ImreadModes.Color))
+            try
             {
-                if (original.Empty())
-                {
-                    MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
+                using Bitmap original = new Bitmap(dosyaYolu);
                 BantBilesimleriniUretVeGoster(original);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Resim yüklenemedi:\n" + ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

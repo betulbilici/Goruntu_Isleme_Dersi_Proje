@@ -1,21 +1,19 @@
 ﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
-using Point = System.Drawing.Point;
-using Size = System.Drawing.Size;
 
 namespace GoruntuIsleme
 {
     public partial class Hafta3Odev1 : Form
     {
-        private Mat orijinalMat = null;
-        private Mat guncelMat = null;
-        private Mat tasinmisTuvalMat = null;
+        private Bitmap? orijinalBitmap;
+        private Bitmap? guncelBitmap;
+        private Bitmap? tasinmisTuvalBitmap;
 
         private double goruntuOlcegi = 1.0;
         private Rectangle cizilenResimDikdortgeni = Rectangle.Empty;
@@ -83,7 +81,7 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "Taşıma & Aynalama",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 16),
                 AutoSize = true
@@ -112,7 +110,7 @@ namespace GoruntuIsleme
                 Text = "İşlem Modu Seçimi",
                 Location = new Point(12, 8),
                 AutoSize = true,
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuMaviYazi
             };
             modKart.Controls.Add(lblModBaslik);
@@ -152,7 +150,7 @@ namespace GoruntuIsleme
                 Text = "Ayna Ekseni Açısı (θ)",
                 Location = new Point(18, 232),
                 AutoSize = true,
-                Font = new Font("Segoe UI Semibold", 9f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi
             };
             pnlSag.Controls.Add(lblAciBaslik);
@@ -163,7 +161,7 @@ namespace GoruntuIsleme
                 Location = new Point(220, 232),
                 Size = new Size(60, 18),
                 TextAlign = ContentAlignment.MiddleRight,
-                Font = new Font("Segoe UI Semibold", 9f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuMaviYazi
             };
             pnlSag.Controls.Add(lblValAci);
@@ -239,7 +237,7 @@ namespace GoruntuIsleme
                 UseMnemonic = false,
                 AutoSize = true,
                 Location = new Point(0, 4),
-                Font = new Font("Segoe UI Semibold", 9.8f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.8f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi
             };
             pnlTuvalUst.Controls.Add(lblTuvalBaslik);
@@ -247,10 +245,10 @@ namespace GoruntuIsleme
             rozetTuval = new ModernHapRozet();
             rozetTuval.MetinGuncelle("Konum: (40, 30)");
             rozetTuval.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            rozetTuval.Location = new Point(pnlTuvalUst.Width - rozetTuval.Width - 2, 1);
+            rozetTuval.Location = new Point(Math.Max(0, pnlTuvalUst.Width - rozetTuval.Width - 2), 1);
             pnlTuvalUst.Resize += (s, e) =>
             {
-                rozetTuval.Location = new Point(pnlTuvalUst.Width - rozetTuval.Width - 2, 1);
+                rozetTuval.Location = new Point(Math.Max(0, pnlTuvalUst.Width - rozetTuval.Width - 2), 1);
             };
             pnlTuvalUst.Controls.Add(rozetTuval);
 
@@ -270,7 +268,7 @@ namespace GoruntuIsleme
             picCanvas.Paint += PicCanvas_Paint;
             picCanvas.Resize += (s, e) =>
             {
-                if (guncelMat != null)
+                if (guncelBitmap != null)
                 {
                     VarsayilanOlcegiHesapla();
                     PikselBazliTasi(resimKonum.X, resimKonum.Y);
@@ -295,9 +293,16 @@ namespace GoruntuIsleme
             FormGezintiYardimcisi.YerlesimiDuzenle(this, pnlUst, pnlSag, pnlOrta);
         }
 
+        private static Bitmap Format24Kopyala(Bitmap kaynak)
+        {
+            if (kaynak.PixelFormat == PixelFormat.Format24bppRgb)
+                return (Bitmap)kaynak.Clone();
+            return kaynak.Clone(new Rectangle(0, 0, kaynak.Width, kaynak.Height), PixelFormat.Format24bppRgb);
+        }
+
         private void VarsayilanOlcegiHesapla()
         {
-            if (guncelMat == null || picCanvas == null || picCanvas.Width <= 0 || picCanvas.Height <= 0)
+            if (guncelBitmap == null || picCanvas == null || picCanvas.Width <= 0 || picCanvas.Height <= 0)
             {
                 goruntuOlcegi = 1.0;
                 return;
@@ -305,8 +310,8 @@ namespace GoruntuIsleme
 
             double hedefH = picCanvas.Height * 0.80;
             double hedefW = picCanvas.Width * 0.55;
-            double olcekH = hedefH / Math.Max(1, guncelMat.Height);
-            double olcekW = hedefW / Math.Max(1, guncelMat.Width);
+            double olcekH = hedefH / Math.Max(1, guncelBitmap.Height);
+            double olcekW = hedefW / Math.Max(1, guncelBitmap.Width);
 
             // Küçük görselleri tuvali dolduracak şekilde büyüt, çok büyükse sığdır
             goruntuOlcegi = Math.Clamp(Math.Min(olcekH, olcekW), 0.35, 3.0);
@@ -319,7 +324,7 @@ namespace GoruntuIsleme
             try
             {
                 Assembly asm = Assembly.GetExecutingAssembly();
-                string kaynakAdi = Array.Find(
+                string? kaynakAdi = Array.Find(
                     asm.GetManifestResourceNames(),
                     n => n.EndsWith("." + hedefDosya, StringComparison.OrdinalIgnoreCase)
                       || n.Equals(hedefDosya, StringComparison.OrdinalIgnoreCase));
@@ -327,33 +332,29 @@ namespace GoruntuIsleme
                 if (kaynakAdi == null)
                     return;
 
-                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
-                {
-                    if (yuklenen.Empty())
-                        return;
+                using Stream? stream = asm.GetManifestResourceStream(kaynakAdi);
+                if (stream == null)
+                    return;
 
-                    orijinalMat?.Dispose();
-                    guncelMat?.Dispose();
+                using Bitmap okunan = new Bitmap(stream);
+                Bitmap kopya = Format24Kopyala(okunan);
 
-                    orijinalMat = new Mat();
-                    if (yuklenen.Channels() == 1)
-                        Cv2.CvtColor(yuklenen, orijinalMat, ColorConversionCodes.GRAY2BGR);
-                    else
-                        yuklenen.CopyTo(orijinalMat);
+                Bitmap? eskiOri = orijinalBitmap;
+                Bitmap? eskiGun = guncelBitmap;
+                orijinalBitmap = kopya;
+                guncelBitmap = (Bitmap)kopya.Clone();
+                eskiOri?.Dispose();
+                eskiGun?.Dispose();
 
-                    guncelMat = orijinalMat.Clone();
-                    resimKonum = new Point(40, 30);
-                    ilkTikNokta = null;
-                    ikinciTikNokta = null;
+                resimKonum = new Point(40, 30);
+                ilkTikNokta = null;
+                ikinciTikNokta = null;
 
-                    VarsayilanOlcegiHesapla();
-                    PikselBazliTasi(resimKonum.X, resimKonum.Y);
-                    rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
-                    lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px, ölçek ×{goruntuOlcegi:F2}) • Seçili mod ile işlem yapabilirsiniz.";
-                    TuvaliCiz();
-                }
+                VarsayilanOlcegiHesapla();
+                PikselBazliTasi(resimKonum.X, resimKonum.Y);
+                rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
+                lblAnaliz.Text = $"Resim yüklendi ({orijinalBitmap.Width}×{orijinalBitmap.Height} px, ölçek ×{goruntuOlcegi:F2}) • Seçili mod ile işlem yapabilirsiniz.";
+                TuvaliCiz();
             }
             catch
             {
@@ -366,34 +367,42 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Geometrik Dönüşüm İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            orijinalMat?.Dispose();
-            guncelMat?.Dispose();
-
-            orijinalMat = Cv2.ImRead(dosyaYolu, ImreadModes.Color);
-            if (orijinalMat.Empty())
+            try
             {
-                MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                using Bitmap okunan = new Bitmap(dosyaYolu);
+                Bitmap kopya = Format24Kopyala(okunan);
+
+                Bitmap? eskiOri = orijinalBitmap;
+                Bitmap? eskiGun = guncelBitmap;
+                orijinalBitmap = kopya;
+                guncelBitmap = (Bitmap)kopya.Clone();
+                eskiOri?.Dispose();
+                eskiGun?.Dispose();
+
+                resimKonum = new Point(40, 30);
+                ilkTikNokta = null;
+                ikinciTikNokta = null;
+
+                VarsayilanOlcegiHesapla();
+                PikselBazliTasi(resimKonum.X, resimKonum.Y);
+                rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
+                lblAnaliz.Text = $"Resim yüklendi ({orijinalBitmap.Width}×{orijinalBitmap.Height} px, ölçek ×{goruntuOlcegi:F2}) • Seçili mod ile işlem yapabilirsiniz.";
+                TuvaliCiz();
             }
-
-            guncelMat = orijinalMat.Clone();
-            resimKonum = new Point(40, 30);
-            ilkTikNokta = null;
-            ikinciTikNokta = null;
-
-            VarsayilanOlcegiHesapla();
-            PikselBazliTasi(resimKonum.X, resimKonum.Y);
-            rozetTuval.MetinGuncelle($"Konum: ({resimKonum.X}, {resimKonum.Y})");
-            lblAnaliz.Text = $"Resim yüklendi ({orijinalMat.Width}×{orijinalMat.Height} px, ölçek ×{goruntuOlcegi:F2}) • Seçili mod ile işlem yapabilirsiniz.";
-            TuvaliCiz();
+            catch (Exception ex)
+            {
+                MessageBox.Show("Resim yüklenemedi!\n" + ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void btnSifirla_Click(object sender, EventArgs e)
         {
-            if (orijinalMat == null) return;
+            if (orijinalBitmap == null) return;
 
-            guncelMat?.Dispose();
-            guncelMat = orijinalMat.Clone();
+            Bitmap? eskiGun = guncelBitmap;
+            guncelBitmap = (Bitmap)orijinalBitmap.Clone();
+            eskiGun?.Dispose();
+
             resimKonum = new Point(40, 30);
             ilkTikNokta = null;
             ikinciTikNokta = null;
@@ -408,44 +417,91 @@ namespace GoruntuIsleme
         // Ders mantığına uygun piksel bazlı taşıma: x2 = x1 + Tx, y2 = y1 + Ty (ölçeklenmiş kaynak üzerinden)
         private void PikselBazliTasi(int tx, int ty)
         {
-            if (guncelMat == null || picCanvas == null || picCanvas.Width <= 0 || picCanvas.Height <= 0)
+            if (guncelBitmap == null || picCanvas == null || picCanvas.Width <= 0 || picCanvas.Height <= 0)
                 return;
 
             int tuvalW = picCanvas.Width;
             int tuvalH = picCanvas.Height;
 
-            int olcekliW = Math.Max(1, (int)Math.Round(guncelMat.Width * goruntuOlcegi));
-            int olcekliH = Math.Max(1, (int)Math.Round(guncelMat.Height * goruntuOlcegi));
+            int olcekliW = Math.Max(1, (int)Math.Round(guncelBitmap.Width * goruntuOlcegi));
+            int olcekliH = Math.Max(1, (int)Math.Round(guncelBitmap.Height * goruntuOlcegi));
 
-            using (Mat olcekliKaynak = new Mat())
+            using Bitmap olcekliKaynak = new Bitmap(olcekliW, olcekliH, PixelFormat.Format24bppRgb);
+            using (Graphics gr = Graphics.FromImage(olcekliKaynak))
             {
-                Cv2.Resize(guncelMat, olcekliKaynak, new OpenCvSharp.Size(olcekliW, olcekliH), 0, 0, InterpolationFlags.Linear);
+                gr.InterpolationMode = InterpolationMode.Bilinear;
+                gr.DrawImage(guncelBitmap, 0, 0, olcekliW, olcekliH);
+            }
 
-                Mat hedefMat = new Mat(tuvalH, tuvalW, MatType.CV_8UC3, new Scalar(241, 245, 249));
+            Rectangle srcRect = new Rectangle(0, 0, olcekliW, olcekliH);
+            Rectangle dstRect = new Rectangle(0, 0, tuvalW, tuvalH);
+
+            Bitmap hedefBmp = new Bitmap(tuvalW, tuvalH, PixelFormat.Format24bppRgb);
+            BitmapData srcData = olcekliKaynak.LockBits(srcRect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = hedefBmp.LockBits(dstRect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
+            {
+                int sStride = srcData.Stride;
+                int dStride = dstData.Stride;
+
+                byte[] srcBuf = new byte[Math.Abs(sStride) * olcekliH];
+                byte[] dstBuf = new byte[Math.Abs(dStride) * tuvalH];
+
+                Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                // Zemin rengi: (241, 245, 249) -> BGR: 249, 245, 241
+                for (int y = 0; y < tuvalH; y++)
+                {
+                    int row = y * dStride;
+                    for (int x = 0; x < tuvalW; x++)
+                    {
+                        int idx = row + x * 3;
+                        dstBuf[idx] = 249;
+                        dstBuf[idx + 1] = 245;
+                        dstBuf[idx + 2] = 241;
+                    }
+                }
 
                 for (int y1 = 0; y1 < olcekliH; y1++)
                 {
                     int y2 = y1 + ty;
                     if (y2 < 0 || y2 >= tuvalH) continue;
 
+                    int sRow = y1 * sStride;
+                    int dRow = y2 * dStride;
+
                     for (int x1 = 0; x1 < olcekliW; x1++)
                     {
                         int x2 = x1 + tx;
                         if (x2 < 0 || x2 >= tuvalW) continue;
 
-                        hedefMat.Set(y2, x2, olcekliKaynak.At<Vec3b>(y1, x1));
+                        int sIdx = sRow + x1 * 3;
+                        int dIdx = dRow + x2 * 3;
+                        dstBuf[dIdx] = srcBuf[sIdx];
+                        dstBuf[dIdx + 1] = srcBuf[sIdx + 1];
+                        dstBuf[dIdx + 2] = srcBuf[sIdx + 2];
                     }
                 }
 
-                tasinmisTuvalMat?.Dispose();
-                tasinmisTuvalMat = hedefMat;
-                cizilenResimDikdortgeni = new Rectangle(tx, ty, olcekliW, olcekliH);
+                Marshal.Copy(dstBuf, 0, dstData.Scan0, dstBuf.Length);
             }
+            finally
+            {
+                olcekliKaynak.UnlockBits(srcData);
+                hedefBmp.UnlockBits(dstData);
+            }
+
+            Bitmap? eski = tasinmisTuvalBitmap;
+            tasinmisTuvalBitmap = hedefBmp;
+            eski?.Dispose();
+
+            cizilenResimDikdortgeni = new Rectangle(tx, ty, olcekliW, olcekliH);
         }
 
         private void PicCanvas_MouseDown(object sender, MouseEventArgs e)
         {
-            if (guncelMat == null) return;
+            if (guncelBitmap == null) return;
 
             if (rbTiklayarakTasi != null && rbTiklayarakTasi.Checked)
             {
@@ -492,7 +548,7 @@ namespace GoruntuIsleme
 
         private void PicCanvas_MouseMove(object sender, MouseEventArgs e)
         {
-            if (surukleniyor && guncelMat != null && rbSurukleTasi.Checked)
+            if (surukleniyor && guncelBitmap != null && rbSurukleTasi.Checked)
             {
                 int dx = e.X - suruklemeBaslangicFare.X;
                 int dy = e.Y - suruklemeBaslangicFare.Y;
@@ -520,7 +576,7 @@ namespace GoruntuIsleme
 
         private void btnAynala_Click(object sender, EventArgs e)
         {
-            if (orijinalMat == null)
+            if (orijinalBitmap == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçin!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -529,8 +585,9 @@ namespace GoruntuIsleme
             if (rbAynala != null) rbAynala.Checked = true;
             this.Cursor = Cursors.WaitCursor;
 
-            int w = orijinalMat.Width;
-            int h = orijinalMat.Height;
+            int w = orijinalBitmap.Width;
+            int h = orijinalBitmap.Height;
+            Rectangle rect = new Rectangle(0, 0, w, h);
 
             double x0 = w / 2.0;
             double y0 = h / 2.0;
@@ -541,31 +598,70 @@ namespace GoruntuIsleme
             double sinTheta = Math.Sin(thetaRadyan);
             double cosTheta = Math.Cos(thetaRadyan);
 
-            Mat aynalanmisMat = new Mat(h, w, MatType.CV_8UC3, new Scalar(30, 41, 59));
+            Bitmap aynalanmisBmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+            BitmapData srcData = orijinalBitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = aynalanmisBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
 
-            for (int y2 = 0; y2 < h; y2++)
+            try
             {
-                for (int x2 = 0; x2 < w; x2++)
+                int sStride = srcData.Stride;
+                int dStride = dstData.Stride;
+                byte[] srcBuf = new byte[Math.Abs(sStride) * h];
+                byte[] dstBuf = new byte[Math.Abs(dStride) * h];
+
+                Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                // Zemin rengi: (30, 41, 59) -> BGR: 59, 41, 30
+                for (int y = 0; y < h; y++)
                 {
-                    double delta = ((x2 - x0) * sinTheta) - ((y2 - y0) * cosTheta);
-
-                    int x1 = (int)Math.Round(x2 + (2.0 * delta * (-sinTheta)));
-                    int y1 = (int)Math.Round(y2 + (2.0 * delta * cosTheta));
-
-                    if (x1 >= 0 && x1 < w && y1 >= 0 && y1 < h)
+                    int row = y * dStride;
+                    for (int x = 0; x < w; x++)
                     {
-                        aynalanmisMat.Set(y2, x2, orijinalMat.At<Vec3b>(y1, x1));
+                        int idx = row + x * 3;
+                        dstBuf[idx] = 59;
+                        dstBuf[idx + 1] = 41;
+                        dstBuf[idx + 2] = 30;
                     }
                 }
+
+                for (int y2 = 0; y2 < h; y2++)
+                {
+                    int dRow = y2 * dStride;
+                    for (int x2 = 0; x2 < w; x2++)
+                    {
+                        double delta = ((x2 - x0) * sinTheta) - ((y2 - y0) * cosTheta);
+
+                        int x1 = (int)Math.Round(x2 + (2.0 * delta * (-sinTheta)));
+                        int y1 = (int)Math.Round(y2 + (2.0 * delta * cosTheta));
+
+                        if (x1 >= 0 && x1 < w && y1 >= 0 && y1 < h)
+                        {
+                            int sIdx = y1 * sStride + x1 * 3;
+                            int dIdx = dRow + x2 * 3;
+                            dstBuf[dIdx] = srcBuf[sIdx];
+                            dstBuf[dIdx + 1] = srcBuf[sIdx + 1];
+                            dstBuf[dIdx + 2] = srcBuf[sIdx + 2];
+                        }
+                    }
+                }
+
+                Marshal.Copy(dstBuf, 0, dstData.Scan0, dstBuf.Length);
+            }
+            finally
+            {
+                orijinalBitmap.UnlockBits(srcData);
+                aynalanmisBmp.UnlockBits(dstData);
+                this.Cursor = Cursors.Default;
             }
 
-            guncelMat?.Dispose();
-            guncelMat = aynalanmisMat;
+            Bitmap? eski = guncelBitmap;
+            guncelBitmap = aynalanmisBmp;
+            eski?.Dispose();
+
             PikselBazliTasi(resimKonum.X, resimKonum.Y);
 
             lblAnaliz.Text = $"Açılı aynalama formülü uygulandı • Merkez: ({x0:F0}, {y0:F0}), Ayna Açısı θ = {thetaDerece}°";
             TuvaliCiz();
-            this.Cursor = Cursors.Default;
         }
 
         private void TuvaliCiz()
@@ -586,15 +682,12 @@ namespace GoruntuIsleme
                     g.DrawLine(pIzgara, 0, y, picCanvas.Width, y);
             }
 
-            if (tasinmisTuvalMat != null)
+            if (tasinmisTuvalBitmap != null)
             {
-                using (Bitmap bmp = BitmapConverter.ToBitmap(tasinmisTuvalMat))
-                {
-                    g.DrawImage(bmp, 0, 0);
-                }
+                g.DrawImage(tasinmisTuvalBitmap, 0, 0);
             }
 
-            if (guncelMat != null && !cizilenResimDikdortgeni.IsEmpty)
+            if (guncelBitmap != null && !cizilenResimDikdortgeni.IsEmpty)
             {
                 using (Pen pCerceve = new Pen(Color.FromArgb(148, 163, 184), 1.5f))
                 {
@@ -619,34 +712,33 @@ namespace GoruntuIsleme
 
             if (ilkTikNokta.HasValue)
             {
-                using (Brush b = new SolidBrush(Color.FromArgb(239, 68, 68)))
-                using (Pen p = new Pen(Color.White, 2))
-                {
-                    int k = 10;
-                    Rectangle kare1 = new Rectangle(ilkTikNokta.Value.X - (k / 2), ilkTikNokta.Value.Y - (k / 2), k, k);
-                    g.FillRectangle(b, kare1);
-                    g.DrawRectangle(p, kare1);
-                }
+                using Brush b = new SolidBrush(Color.FromArgb(239, 68, 68));
+                using Pen p = new Pen(Color.White, 2);
+                int k = 10;
+                Rectangle kare1 = new Rectangle(ilkTikNokta.Value.X - (k / 2), ilkTikNokta.Value.Y - (k / 2), k, k);
+                g.FillRectangle(b, kare1);
+                g.DrawRectangle(p, kare1);
             }
 
             if (ikinciTikNokta.HasValue)
             {
-                using (Brush b = new SolidBrush(Color.FromArgb(14, 165, 233)))
-                using (Pen p = new Pen(Color.White, 2))
-                {
-                    int k = 10;
-                    Rectangle kare2 = new Rectangle(ikinciTikNokta.Value.X - (k / 2), ikinciTikNokta.Value.Y - (k / 2), k, k);
-                    g.FillRectangle(b, kare2);
-                    g.DrawRectangle(p, kare2);
-                }
+                using Brush b = new SolidBrush(Color.FromArgb(14, 165, 233));
+                using Pen p = new Pen(Color.White, 2);
+                int k = 10;
+                Rectangle kare2 = new Rectangle(ikinciTikNokta.Value.X - (k / 2), ikinciTikNokta.Value.Y - (k / 2), k, k);
+                g.FillRectangle(b, kare2);
+                g.DrawRectangle(p, kare2);
             }
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            orijinalMat?.Dispose();
-            guncelMat?.Dispose();
-            tasinmisTuvalMat?.Dispose();
+            orijinalBitmap?.Dispose();
+            guncelBitmap?.Dispose();
+            tasinmisTuvalBitmap?.Dispose();
+            orijinalBitmap = null;
+            guncelBitmap = null;
+            tasinmisTuvalBitmap = null;
             base.OnFormClosed(e);
         }
     }

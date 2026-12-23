@@ -1,8 +1,7 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 using Point = System.Drawing.Point;
 using Size = System.Drawing.Size;
 
@@ -52,7 +51,7 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "Matris Parametreleri",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 18),
                 AutoSize = true
@@ -63,7 +62,7 @@ namespace GoruntuIsleme
             Label lblN = new Label
             {
                 Text = "Maksimum Gri Değeri (N):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 Location = new Point(18, 62),
                 AutoSize = true
@@ -141,11 +140,11 @@ namespace GoruntuIsleme
 
             Label sonucBaslik = new Label
             {
-                Text = "Oluşturulan Gri Seviye Matris Görüntüsü (CV_8UC1)",
+                Text = "Oluşturulan Gri Seviye Matris Görüntüsü (System.Drawing)",
                 UseMnemonic = false,
                 AutoSize = true,
                 Location = new Point(0, 5),
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
             };
@@ -159,8 +158,8 @@ namespace GoruntuIsleme
 
             void RozetleriHizala()
             {
-                rozetAralik.Location = new Point(pnlKartUst.Width - rozetAralik.Width - 2, 3);
-                rozetBoyut.Location = new Point(rozetAralik.Left - rozetBoyut.Width - 8, 3);
+                rozetAralik.Location = new Point(Math.Max(0, pnlKartUst.Width - rozetAralik.Width - 2), 3);
+                rozetBoyut.Location = new Point(Math.Max(0, rozetAralik.Left - rozetBoyut.Width - 8), 3);
             }
 
             pnlKartUst.Resize += (s, e) => RozetleriHizala();
@@ -201,19 +200,19 @@ namespace GoruntuIsleme
             int genislik = N + 1;
             int yukseklik = N + 1;
 
-            using (Mat matris = new Mat(yukseklik, genislik, MatType.CV_8UC1))
-            {
-                for (int y = 0; y < yukseklik; y++)
-                {
-                    for (int x = 0; x < genislik; x++)
-                    {
-                        matris.Set<byte>(y, x, (byte)x);
-                    }
-                }
+            Bitmap bmp = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
 
-                picGoruntu.Image?.Dispose();
-                picGoruntu.Image = BitmapConverter.ToBitmap(matris);
+            for (int y = 0; y < yukseklik; y++)
+            {
+                for (int x = 0; x < genislik; x++)
+                {
+                    int ton = Math.Clamp(x, 0, 255);
+                    bmp.SetPixel(x, y, Color.FromArgb(ton, ton, ton));
+                }
             }
+
+            picGoruntu.Image?.Dispose();
+            picGoruntu.Image = bmp;
 
             rozetBoyut?.MetinGuncelle($"{genislik} × {yukseklik}");
             rozetAralik?.MetinGuncelle($"Ton: 0..{N}");

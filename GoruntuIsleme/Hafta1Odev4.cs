@@ -1,17 +1,19 @@
 ﻿using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
-using OpenCvSharp;
-using OpenCvSharp.Extensions;
 
 namespace GoruntuIsleme
 {
     public partial class Hafta1Odev4 : Form
     {
-        private Mat griMat = null;
-        private Mat mozaikMat = null;
+        private Bitmap griBitmap = null;
+        private byte[,] mozaikMatris = null;
+        private int mozaikGenislik = 0;
+        private int mozaikYukseklik = 0;
         private int blokBoyutu = 10;
 
         private ModernHapRozet rozetOrijinal;
@@ -65,16 +67,16 @@ namespace GoruntuIsleme
             Label lblKontrolBaslik = new Label
             {
                 Text = "Mozaik & Koordinat Ayarları",
-                Font = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 10.5f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(18, 18),
+                Location = new Point(18, 18),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblKontrolBaslik);
 
             // Resim Seç Butonu
             ModernHapButon btnModernResimSec = FormGezintiYardimcisi.ModernButonOlustur("📁 Resim Seç", true, 252, 40);
-            btnModernResimSec.Location = new System.Drawing.Point(18, 52);
+            btnModernResimSec.Location = new Point(18, 52);
             btnModernResimSec.Click += btnResimSec_Click;
             pnlSag.Controls.Add(btnModernResimSec);
 
@@ -82,24 +84,24 @@ namespace GoruntuIsleme
             Label lblAdim = new Label
             {
                 Text = "Mozaik Boyutu (Adım):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(18, 106),
+                Location = new Point(18, 106),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblAdim);
 
             cmbMozaikBoyut.Parent?.Controls.Remove(cmbMozaikBoyut);
-            cmbMozaikBoyut.Location = new System.Drawing.Point(18, 128);
-            cmbMozaikBoyut.Size = new System.Drawing.Size(252, 30);
+            cmbMozaikBoyut.Location = new Point(18, 128);
+            cmbMozaikBoyut.Size = new Size(252, 30);
             cmbMozaikBoyut.Font = new Font("Segoe UI", 9.8f);
             if (cmbMozaikBoyut.Items.Count > 0 && cmbMozaikBoyut.SelectedIndex < 0)
-                cmbMozaikBoyut.SelectedIndex = 2; // Varsayılan: 10
+                cmbMozaikBoyut.SelectedIndex = 2;
             pnlSag.Controls.Add(cmbMozaikBoyut);
 
             // Mozaik Oluştur Butonu
             ModernHapButon btnModernMozaik = FormGezintiYardimcisi.ModernButonOlustur("🧱 Mozaik Oluştur", false, 252, 38);
-            btnModernMozaik.Location = new System.Drawing.Point(18, 168);
+            btnModernMozaik.Location = new Point(18, 168);
             btnModernMozaik.Click += btnMozaikOlustur_Click;
             pnlSag.Controls.Add(btnModernMozaik);
 
@@ -107,16 +109,16 @@ namespace GoruntuIsleme
             Label lblSatir = new Label
             {
                 Text = "Satır (i):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(18, 220),
+                Location = new Point(18, 220),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblSatir);
 
             numI.Parent?.Controls.Remove(numI);
-            numI.Location = new System.Drawing.Point(18, 242);
-            numI.Size = new System.Drawing.Size(118, 30);
+            numI.Location = new Point(18, 242);
+            numI.Size = new Size(118, 30);
             numI.Font = new Font("Segoe UI", 9.8f);
             numI.Minimum = 0;
             numI.Maximum = 9999;
@@ -127,16 +129,16 @@ namespace GoruntuIsleme
             Label lblSutun = new Label
             {
                 Text = "Sütun (j):",
-                Font = new Font("Segoe UI Semibold", 9.2f, FontStyle.Bold),
+                Font = new Font("Segoe UI", 9.2f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
-                Location = new System.Drawing.Point(152, 220),
+                Location = new Point(152, 220),
                 AutoSize = true
             };
             pnlSag.Controls.Add(lblSutun);
 
             numJ.Parent?.Controls.Remove(numJ);
-            numJ.Location = new System.Drawing.Point(152, 242);
-            numJ.Size = new System.Drawing.Size(118, 30);
+            numJ.Location = new Point(152, 242);
+            numJ.Size = new Size(118, 30);
             numJ.Font = new Font("Segoe UI", 9.8f);
             numJ.Minimum = 0;
             numJ.Maximum = 9999;
@@ -150,8 +152,8 @@ namespace GoruntuIsleme
             {
                 ModernKartPanel ornekKart = new ModernKartPanel
                 {
-                    Location = new System.Drawing.Point(18, 286),
-                    Size = new System.Drawing.Size(252, 125),
+                    Location = new Point(18, 286),
+                    Size = new Size(252, 125),
                     Padding = new Padding(8)
                 };
 
@@ -160,7 +162,7 @@ namespace GoruntuIsleme
                     Text = "Referans Şema",
                     Dock = DockStyle.Top,
                     Height = 20,
-                    Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold),
+                    Font = new Font("Segoe UI", 8.8f, FontStyle.Bold),
                     ForeColor = FormGezintiYardimcisi.KoyuMaviYazi,
                     BackColor = Color.White
                 };
@@ -180,8 +182,8 @@ namespace GoruntuIsleme
 
             // Açık Mavi Bilgi Kartı
             ModernKartPanel bilgiKarti = FormGezintiYardimcisi.AcikMaviBilgiKartiOlustur(
-                konum: new System.Drawing.Point(18, bilgiKartiY),
-                boyut: new System.Drawing.Size(252, 185),
+                konum: new Point(18, bilgiKartiY),
+                boyut: new Size(252, 185),
                 icerikEtiketi: out Label lblBilgi
             );
             lblBilgi.Text =
@@ -276,8 +278,8 @@ namespace GoruntuIsleme
                 Text = baslik,
                 UseMnemonic = false,
                 AutoSize = true,
-                Location = new System.Drawing.Point(0, 4),
-                Font = new Font("Segoe UI Semibold", 10f, FontStyle.Bold),
+                Location = new Point(0, 4),
+                Font = new Font("Segoe UI", 10f, FontStyle.Bold),
                 ForeColor = FormGezintiYardimcisi.KoyuYazi,
                 BackColor = Color.White
             };
@@ -286,10 +288,10 @@ namespace GoruntuIsleme
             if (sagUstRozet != null)
             {
                 sagUstRozet.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-                sagUstRozet.Location = new System.Drawing.Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
+                sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 2);
                 pnlKartUst.Resize += (s, e) =>
                 {
-                    sagUstRozet.Location = new System.Drawing.Point(pnlKartUst.Width - sagUstRozet.Width - 2, 2);
+                    sagUstRozet.Location = new Point(Math.Max(0, pnlKartUst.Width - sagUstRozet.Width - 2), 2);
                 };
                 pnlKartUst.Controls.Add(sagUstRozet);
             }
@@ -319,64 +321,97 @@ namespace GoruntuIsleme
                 if (kaynakAdi == null)
                     return;
 
-                using (Stream stream = asm.GetManifestResourceStream(kaynakAdi))
-                using (Bitmap bmp = new Bitmap(stream))
-                using (Mat yuklenen = BitmapConverter.ToMat(bmp))
-                {
-                    if (yuklenen.Empty())
-                        return;
+                using Stream stream = asm.GetManifestResourceStream(kaynakAdi);
+                if (stream == null)
+                    return;
 
-                    GoruntuyuGriyeCevirVeYukle(yuklenen);
-                }
+                using Bitmap yuklenen = new Bitmap(stream);
+                GoruntuyuGriyeCevirVeYukle(yuklenen);
             }
             catch
             {
-                // Kaynak bulunamazsa boş açılır
+                // Kaynak bulunamazsa form boş açılır
             }
         }
 
-        private Mat ManuelGriyeCevir(Mat renkliMat)
+        private Bitmap ManuelGriyeCevir(Bitmap renkliBmp)
         {
-            int genislik = renkliMat.Width;
-            int yukseklik = renkliMat.Height;
-            Mat gri = new Mat(yukseklik, genislik, MatType.CV_8UC1);
+            int genislik = renkliBmp.Width;
+            int yukseklik = renkliBmp.Height;
 
-            if (renkliMat.Channels() == 1)
-            {
-                renkliMat.CopyTo(gri);
-                return gri;
-            }
+            Bitmap kaynak = renkliBmp.PixelFormat == PixelFormat.Format24bppRgb
+                ? renkliBmp
+                : renkliBmp.Clone(new Rectangle(0, 0, genislik, yukseklik), PixelFormat.Format24bppRgb);
 
-            for (int y = 0; y < yukseklik; y++)
+            Bitmap griBmp = new Bitmap(genislik, yukseklik, PixelFormat.Format24bppRgb);
+            Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+
+            BitmapData srcData = kaynak.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+            BitmapData dstData = griBmp.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
             {
-                for (int x = 0; x < genislik; x++)
+                int srcStride = srcData.Stride;
+                int dstStride = dstData.Stride;
+                byte[] srcBuf = new byte[Math.Abs(srcStride) * yukseklik];
+                byte[] dstBuf = new byte[Math.Abs(dstStride) * yukseklik];
+
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                for (int y = 0; y < yukseklik; y++)
                 {
-                    Vec3b bgr = renkliMat.At<Vec3b>(y, x);
-                    double griDeger = (0.299 * bgr.Item2) + (0.587 * bgr.Item1) + (0.114 * bgr.Item0);
-                    gri.Set<byte>(y, x, (byte)Math.Clamp(Math.Round(griDeger), 0, 255));
+                    int srcRow = y * srcStride;
+                    int dstRow = y * dstStride;
+                    for (int x = 0; x < genislik; x++)
+                    {
+                        int idx = srcRow + x * 3;
+                        byte b = srcBuf[idx];
+                        byte g = srcBuf[idx + 1];
+                        byte r = srcBuf[idx + 2];
+
+                        double griDeger = (0.299 * r) + (0.587 * g) + (0.114 * b);
+                        byte ton = (byte)Math.Clamp(Math.Round(griDeger), 0, 255);
+
+                        dstBuf[idx] = ton;
+                        dstBuf[idx + 1] = ton;
+                        dstBuf[idx + 2] = ton;
+                    }
                 }
+
+                System.Runtime.InteropServices.Marshal.Copy(dstBuf, 0, dstData.Scan0, dstBuf.Length);
+            }
+            finally
+            {
+                kaynak.UnlockBits(srcData);
+                griBmp.UnlockBits(dstData);
+                if (!ReferenceEquals(kaynak, renkliBmp))
+                    kaynak.Dispose();
             }
 
-            return gri;
+            return griBmp;
         }
 
-        private void GoruntuyuGriyeCevirVeYukle(Mat yuklenen)
+        private void GoruntuyuGriyeCevirVeYukle(Bitmap yuklenen)
         {
-            griMat?.Dispose();
-            griMat = ManuelGriyeCevir(yuklenen);
+            Bitmap eskiGri = griBitmap;
+            griBitmap = ManuelGriyeCevir(yuklenen);
 
-            picGri.Image?.Dispose();
-            picGri.Image = BitmapConverter.ToBitmap(griMat);
+            Image eskiPicGri = picGri.Image;
+            picGri.Image = (Bitmap)griBitmap.Clone();
+            eskiPicGri?.Dispose();
+            eskiGri?.Dispose();
 
-            mozaikMat?.Dispose();
-            mozaikMat = null;
+            mozaikMatris = null;
+            mozaikGenislik = 0;
+            mozaikYukseklik = 0;
 
-            picMozaik.Image?.Dispose();
+            Image eskiPicMozaik = picMozaik.Image;
             picMozaik.Image = null;
+            eskiPicMozaik?.Dispose();
 
-            rozetOrijinal.MetinGuncelle($"{griMat.Width} × {griMat.Height}");
+            rozetOrijinal.MetinGuncelle($"{griBitmap.Width} × {griBitmap.Height}");
             rozetPikselDegeri.MetinGuncelle("f_gray(i,j) = -");
-            lblAnaliz.Text = $"Görüntü yüklendi ({griMat.Width}×{griMat.Height} px) • Adım boyutunu seçip 'Mozaik Oluştur' butonuna tıklayınız.";
+            lblAnaliz.Text = $"Görüntü yüklendi ({griBitmap.Width}×{griBitmap.Height} px) • Adım boyutunu seçip 'Mozaik Oluştur' butonuna tıklayınız.";
         }
 
         private void btnResimSec_Click(object sender, EventArgs e)
@@ -384,21 +419,20 @@ namespace GoruntuIsleme
             string dosyaYolu = FormGezintiYardimcisi.ResimDosyasiSec("Gri Seviye Mozaik İçin Resim Seçiniz");
             if (string.IsNullOrEmpty(dosyaYolu)) return;
 
-            using (Mat yuklenen = Cv2.ImRead(dosyaYolu, ImreadModes.Color))
+            try
             {
-                if (yuklenen.Empty())
-                {
-                    MessageBox.Show("Resim yüklenemedi!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
+                using Bitmap yuklenen = new Bitmap(dosyaYolu);
                 GoruntuyuGriyeCevirVeYukle(yuklenen);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Resim yüklenemedi:\n" + ex.Message, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
         private void btnMozaikOlustur_Click(object sender, EventArgs e)
         {
-            if (griMat == null)
+            if (griBitmap == null)
             {
                 MessageBox.Show("Lütfen önce bir resim seçin!", "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
@@ -411,41 +445,60 @@ namespace GoruntuIsleme
                 if (blokBoyutu <= 0) blokBoyutu = 1;
             }
 
+            int genislik = griBitmap.Width;
+            int yukseklik = griBitmap.Height;
+
             // Sağ/alt kenar kesilmesin diye tavan bölmesi ile tüm blokları kapsa
-            int yeniGenislik = (griMat.Width + blokBoyutu - 1) / blokBoyutu;
-            int yeniYukseklik = (griMat.Height + blokBoyutu - 1) / blokBoyutu;
+            mozaikGenislik = (genislik + blokBoyutu - 1) / blokBoyutu;
+            mozaikYukseklik = (yukseklik + blokBoyutu - 1) / blokBoyutu;
 
-            if (yeniGenislik <= 0 || yeniYukseklik <= 0) return;
+            if (mozaikGenislik <= 0 || mozaikYukseklik <= 0) return;
 
-            mozaikMat?.Dispose();
-            mozaikMat = new Mat(yeniYukseklik, yeniGenislik, MatType.CV_8UC1);
+            mozaikMatris = new byte[mozaikYukseklik, mozaikGenislik];
 
-            for (int i = 0; i < yeniYukseklik; i++)
+            Rectangle rect = new Rectangle(0, 0, genislik, yukseklik);
+            BitmapData srcData = griBitmap.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format24bppRgb);
+
+            try
             {
-                for (int j = 0; j < yeniGenislik; j++)
+                int stride = srcData.Stride;
+                byte[] srcBuf = new byte[Math.Abs(stride) * yukseklik];
+                System.Runtime.InteropServices.Marshal.Copy(srcData.Scan0, srcBuf, 0, srcBuf.Length);
+
+                for (int i = 0; i < mozaikYukseklik; i++)
                 {
                     int baslangicY = i * blokBoyutu;
-                    int baslangicX = j * blokBoyutu;
+                    int bitisY = Math.Min(baslangicY + blokBoyutu, yukseklik);
 
-                    long toplamGri = 0;
-                    int sayac = 0;
-
-                    for (int y = baslangicY; y < baslangicY + blokBoyutu && y < griMat.Height; y++)
+                    for (int j = 0; j < mozaikGenislik; j++)
                     {
-                        for (int x = baslangicX; x < baslangicX + blokBoyutu && x < griMat.Width; x++)
-                        {
-                            toplamGri += griMat.At<byte>(y, x);
-                            sayac++;
-                        }
-                    }
+                        int baslangicX = j * blokBoyutu;
+                        int bitisX = Math.Min(baslangicX + blokBoyutu, genislik);
 
-                    byte ortalamaGri = (byte)(toplamGri / Math.Max(1, sayac));
-                    mozaikMat.Set<byte>(i, j, ortalamaGri);
+                        long toplamGri = 0;
+                        int sayac = 0;
+
+                        for (int y = baslangicY; y < bitisY; y++)
+                        {
+                            int row = y * stride;
+                            for (int x = baslangicX; x < bitisX; x++)
+                            {
+                                toplamGri += srcBuf[row + x * 3];
+                                sayac++;
+                            }
+                        }
+
+                        mozaikMatris[i, j] = (byte)(toplamGri / Math.Max(1, sayac));
+                    }
                 }
             }
+            finally
+            {
+                griBitmap.UnlockBits(srcData);
+            }
 
-            numI.Maximum = Math.Max(0, yeniYukseklik - 1);
-            numJ.Maximum = Math.Max(0, yeniGenislik - 1);
+            numI.Maximum = Math.Max(0, mozaikYukseklik - 1);
+            numJ.Maximum = Math.Max(0, mozaikGenislik - 1);
             numI.Value = Math.Min(numI.Value, numI.Maximum);
             numJ.Value = Math.Min(numJ.Value, numJ.Maximum);
 
@@ -454,7 +507,7 @@ namespace GoruntuIsleme
 
         private void PictureBox_MouseClick(object sender, MouseEventArgs e)
         {
-            if (griMat == null) return;
+            if (griBitmap == null) return;
 
             PictureBox pb = sender as PictureBox;
             if (pb?.Image == null) return;
@@ -462,20 +515,20 @@ namespace GoruntuIsleme
             if (!ZoomPikselKoordinatiBul(pb, e.Location, out int px, out int py))
                 return;
 
-            if (mozaikMat == null)
+            if (mozaikMatris == null)
                 btnMozaikOlustur_Click(sender, EventArgs.Empty);
 
-            if (mozaikMat == null) return;
+            if (mozaikMatris == null) return;
 
-            int i = Math.Clamp(py / blokBoyutu, 0, mozaikMat.Height - 1);
-            int j = Math.Clamp(px / blokBoyutu, 0, mozaikMat.Width - 1);
+            int i = Math.Clamp(py / blokBoyutu, 0, mozaikYukseklik - 1);
+            int j = Math.Clamp(px / blokBoyutu, 0, mozaikGenislik - 1);
 
             numI.Value = i;
             numJ.Value = j;
             KoordinatDegeriGuncelle(null, EventArgs.Empty);
         }
 
-        private bool ZoomPikselKoordinatiBul(PictureBox pb, System.Drawing.Point tikNoktasi, out int imgX, out int imgY)
+        private bool ZoomPikselKoordinatiBul(PictureBox pb, Point tikNoktasi, out int imgX, out int imgY)
         {
             imgX = 0;
             imgY = 0;
@@ -503,65 +556,81 @@ namespace GoruntuIsleme
 
         private void KoordinatDegeriGuncelle(object sender, EventArgs e)
         {
-            if (mozaikMat == null || griMat == null) return;
+            if (mozaikMatris == null || griBitmap == null) return;
 
             int i = (int)numI.Value;
             int j = (int)numJ.Value;
 
-            if (i >= mozaikMat.Height || j >= mozaikMat.Width) return;
+            if (i < 0 || j < 0 || i >= mozaikYukseklik || j >= mozaikGenislik) return;
 
-            byte deger = mozaikMat.At<byte>(i, j);
+            byte deger = mozaikMatris[i, j];
 
             rozetPikselDegeri.MetinGuncelle($"f_gray({i},{j}) = {deger}");
-            lblAnaliz.Text = $"Adım: {blokBoyutu}×{blokBoyutu} • Mozaik Boyutu: {mozaikMat.Width}×{mozaikMat.Height} • Seçilen Piksel Değeri: f_gray({i}, {j}) = {deger}";
+            lblAnaliz.Text = $"Adım: {blokBoyutu}×{blokBoyutu} • Mozaik Boyutu: {mozaikGenislik}×{mozaikYukseklik} • Seçilen Piksel Değeri: f_gray({i}, {j}) = {deger}";
 
-            using (Mat gosterimMat = new Mat())
+            int imgW = griBitmap.Width;
+            int imgH = griBitmap.Height;
+
+            Bitmap kucukMozaik = new Bitmap(mozaikGenislik, mozaikYukseklik, PixelFormat.Format24bppRgb);
+            Rectangle kRect = new Rectangle(0, 0, mozaikGenislik, mozaikYukseklik);
+            BitmapData kData = kucukMozaik.LockBits(kRect, ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+
+            try
             {
-                Cv2.Resize(
-                    mozaikMat,
-                    gosterimMat,
-                    new OpenCvSharp.Size(griMat.Width, griMat.Height),
-                    0, 0,
-                    InterpolationFlags.Nearest);
-
-                using (Mat renkliGosterim = new Mat())
+                int kStride = kData.Stride;
+                byte[] kBuf = new byte[Math.Abs(kStride) * mozaikYukseklik];
+                for (int r = 0; r < mozaikYukseklik; r++)
                 {
-                    Cv2.CvtColor(gosterimMat, renkliGosterim, ColorConversionCodes.GRAY2BGR);
-
-                    int x = j * blokBoyutu;
-                    int y = i * blokBoyutu;
-                    int rectW = Math.Min(blokBoyutu, renkliGosterim.Width - x);
-                    int rectH = Math.Min(blokBoyutu, renkliGosterim.Height - y);
-                    int merkezX = x + (rectW / 2);
-                    int merkezY = y + (rectH / 2);
-
-                    int kalinlik = Math.Max(2, griMat.Width / 300);
-                    int nisanBoyu = Math.Max(18, griMat.Width / 35);
-                    Scalar kirmizi = new Scalar(0, 0, 255);
-
-                    OpenCvSharp.Rect secilenAlan = new OpenCvSharp.Rect(x, y, Math.Max(1, rectW), Math.Max(1, rectH));
-                    Cv2.Rectangle(renkliGosterim, secilenAlan, kirmizi, kalinlik);
-
-                    Cv2.Line(renkliGosterim,
-                        new OpenCvSharp.Point(Math.Max(0, merkezX - nisanBoyu), merkezY),
-                        new OpenCvSharp.Point(Math.Min(renkliGosterim.Width - 1, merkezX + nisanBoyu), merkezY),
-                        kirmizi, kalinlik);
-
-                    Cv2.Line(renkliGosterim,
-                        new OpenCvSharp.Point(merkezX, Math.Max(0, merkezY - nisanBoyu)),
-                        new OpenCvSharp.Point(merkezX, Math.Min(renkliGosterim.Height - 1, merkezY + nisanBoyu)),
-                        kirmizi, kalinlik);
-
-                    picMozaik.Image?.Dispose();
-                    picMozaik.Image = BitmapConverter.ToBitmap(renkliGosterim);
+                    int row = r * kStride;
+                    for (int c = 0; c < mozaikGenislik; c++)
+                    {
+                        byte v = mozaikMatris[r, c];
+                        int idx = row + c * 3;
+                        kBuf[idx] = v;
+                        kBuf[idx + 1] = v;
+                        kBuf[idx + 2] = v;
+                    }
                 }
+                System.Runtime.InteropServices.Marshal.Copy(kBuf, 0, kData.Scan0, kBuf.Length);
             }
+            finally
+            {
+                kucukMozaik.UnlockBits(kData);
+            }
+
+            Bitmap renkliGosterim = new Bitmap(imgW, imgH, PixelFormat.Format24bppRgb);
+            using (Graphics g = Graphics.FromImage(renkliGosterim))
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(kucukMozaik, 0, 0, imgW, imgH);
+
+                int x = j * blokBoyutu;
+                int y = i * blokBoyutu;
+                int rectW = Math.Max(1, Math.Min(blokBoyutu, imgW - x));
+                int rectH = Math.Max(1, Math.Min(blokBoyutu, imgH - y));
+                int merkezX = x + (rectW / 2);
+                int merkezY = y + (rectH / 2);
+
+                int kalinlik = Math.Max(2, imgW / 300);
+                int nisanBoyu = Math.Max(18, imgW / 35);
+
+                using Pen kirmiziKalem = new Pen(Color.Red, kalinlik);
+                g.DrawRectangle(kirmiziKalem, x, y, rectW, rectH);
+                g.DrawLine(kirmiziKalem, Math.Max(0, merkezX - nisanBoyu), merkezY, Math.Min(imgW - 1, merkezX + nisanBoyu), merkezY);
+                g.DrawLine(kirmiziKalem, merkezX, Math.Max(0, merkezY - nisanBoyu), merkezX, Math.Min(imgH - 1, merkezY + nisanBoyu));
+            }
+            kucukMozaik.Dispose();
+
+            Image eskiPicMozaik = picMozaik.Image;
+            picMozaik.Image = renkliGosterim;
+            eskiPicMozaik?.Dispose();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            griMat?.Dispose();
-            mozaikMat?.Dispose();
+            griBitmap?.Dispose();
+            griBitmap = null;
             base.OnFormClosed(e);
         }
     }
